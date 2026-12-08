@@ -13,6 +13,18 @@ class PublishTests(unittest.TestCase):
  def test_point_is_not_fabricated_circle(self):
   groups,stats=m.build(payload(feature()),REFS,NOW)
   p=groups['JP'][0];self.assertEqual(p['properties']['accuracy'],'reference-point');self.assertNotIn('radius_m',p['properties']);self.assertEqual(p['geometry']['type'],'MultiPoint')
+ def test_iata_location_field_resolves_without_body_coordinate(self):
+  f=feature();n=f['properties']['coreNOTAMData']['notam'];n['icaoLocation']='';n['location']='LHR';f['geometry']=None
+  groups,stats=m.build(payload(f),REFS,NOW);p=groups['GB'][0]
+  self.assertEqual(p['properties']['accuracy'],'reference-point')
+  self.assertEqual(p['properties']['airportReferences'][0]['code'],'LHR')
+  self.assertEqual(p['geometry']['type'],'MultiPoint')
+  self.assertEqual(p['geometry']['coordinates'],[[-0.4599,51.4707]])
+ def test_icao_location_field_resolves_as_reference_point(self):
+  f=feature();n=f['properties']['coreNOTAMData']['notam'];n['icaoLocation']='EGLL';n['location']='EGLL';f['geometry']=None
+  groups,stats=m.build(payload(f),REFS,NOW);p=groups['GB'][0]
+  self.assertEqual(p['properties']['airportReferences'][0]['kind'],'ICAO')
+  self.assertEqual(p['geometry']['coordinates'],[[-0.4599,51.4707]])
  def test_qline_circle(self):
   f=feature();f['properties']['coreNOTAMData']['notamTranslation']=[{'formattedText':'Q) RJJJ/QWMLW/IV/BO/W/000/100/3500N14000E020\nA) RJTT'}]
   p=m.build(payload(f),REFS,NOW)[0]['JP'][0];self.assertEqual(p['properties']['radius_m'],20*1852);self.assertEqual(p['properties']['accuracy'],'qline-envelope')

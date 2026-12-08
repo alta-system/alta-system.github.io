@@ -3,6 +3,9 @@ for(const [text,expected]of [['MILITARY EXERCISE WITHIN AREA','exercise'],['ROCK
 assert.equal(V.emphasized({text:'MILITARY AIRPORT RWY CLOSED'}),true);
 const raw='ORIGINAL\r\n  3500N14000E';assert.equal(V.original({originalText:raw,text:'different'}).text,raw);assert.match(V.original({text:'fallback'}).label,/原文フィールドなし/);
 const state={version:1,center:[35,140],zoom:7,url:'/?region=range&box=1',query:'?region=range',controls:{'include-future':false},rangeCollapsed:true};assert.deepEqual(V.readState({getItem:()=>JSON.stringify(state)}),state);assert.equal(V.readState({getItem:()=>'{broken'}),null);assert.equal(V.readState({getItem:()=>JSON.stringify({...state,version:3})}).version,3);
+assert.deepEqual(V.migratedControls({...state,version:3,controls:{other:true,birds:true,airport:true,weather:true,'layer-active':true,'layer-official':true,'data-category':'x'}}),{other:false,birds:false,airport:false,weather:false,'layer-active':false,'layer-official':false,'data-category':'x'});
+assert.equal(V.migratedControls({...state,version:4,controls:{other:true,'layer-official':true}}).other,true);
+assert.equal(V.migratedControls(null).other,undefined);
 const U=require('../web/monitor-ui.js'),now=Date.parse('2026-12-08T12:00:00Z'),ongoing={validFrom:'2026-12-08T11:00:00Z',validTo:'2026-12-08T13:00:00Z'};
 assert.equal(V.activeVisible(ongoing,now,false,U.activity),false);
 assert.equal(V.activeVisible(ongoing,now,true,U.activity),true);

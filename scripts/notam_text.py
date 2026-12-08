@@ -43,6 +43,12 @@ def _airport_index():
     return found
 
 
+def airport_reference(code):
+    """Return a unique offline IATA/ICAO reference when code is explicit."""
+    if not isinstance(code,str):return None
+    return _airport_index().get(code.strip().upper())
+
+
 def _coordinate_label(point):
     lon,lat=position([float(point[0]),float(point[1])])
     def component(value,width,pos,neg):
@@ -99,7 +105,7 @@ def _expand_airport_references(text):
         used.append({**airport,'context':'offset','bearing':match.group('bearing'),'distance':float(match.group('distance')),'unit':unit})
         return _coordinate_label(point)
     text=offset.sub(shifted,text)
-    direct=re.compile(r'\b(?:AIRPORT|AERODROME|PSN|POSITION|LOCATION|AT|FROM|NEAR)\s+(?P<code>[A-Z0-9]{3,4})\b')
+    direct=re.compile(r'\b(?:AIRPORT|AERODROME|PSN|POSITION|LOCATION|AT|FROM|NEAR|TO)\s+(?P<code>[A-Z0-9]{3,4})\b')
     def located(match):
         code=match.group('code');airport=index.get(code)
         if not airport:return match.group(0)
@@ -114,6 +120,15 @@ def _expand_airport_references(text):
         used.append({**airport,'context':'circle centre'})
         return match.group('prefix')+_coordinate_label([airport['lon'],airport['lat']])
     text=radius_ref.sub(circle_centre,text)
+    # A radius explicitly centred on a named airport is an actual stated circle.
+    within_radius=re.compile(r'\b(?:WITHIN|WI)\s+(?P<distance>\d+(?:\.\d+)?)\s*(?P<unit>NM|N\s*M|KM|METERS?|METRES?)\s+OF\s+(?P<code>[A-Z0-9]{3,4})\b')
+    def within_centre(match):
+        code=match.group('code');airport=index.get(code)
+        if not airport:return match.group(0)
+        unit=re.sub(r'\s+','',match.group('unit').upper())
+        used.append({**airport,'context':'within radius centre'})
+        return f"WITHIN {match.group('distance')}{unit} RADIUS OF {_coordinate_label([airport['lon'],airport['lat']])}"
+    text=within_radius.sub(within_centre,text)
     # Keep each resolution once; the code and source are retained with the shape.
     unique={}
     for item in used:unique[(item['code'],item['context'],item.get('bearing'),item.get('distance'))]=item
@@ -289,7 +304,7 @@ def extract(value, bounded_chain=False):
         return combine_polygons(shapes)
     matches=list(PAIR.finditer(text))
     if not matches:
-        return (attach({'geometry':{'type':'MultiPoint','coordinates':[]},'accuracy':'reference-point'}),'航空コードを解決できませんでした。') if airport_refs else (None,None)
+        return None,('航空コード参照は見つかりましたが、座標列として解釈できません。' if airport_refs else None)
     try:points=[coord(m) for m in matches]
     except ValueError:return None,'本文の座標形式・値を解釈できません。'
     arc_clauses=list(ARC_CLAUSE.finditer(text))

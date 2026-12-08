@@ -53,9 +53,10 @@ def _coordinate_label(point):
     lon,lat=position([float(point[0]),float(point[1])])
     def component(value,width,pos,neg):
         hemi=pos if value>=0 else neg
-        total=round(abs(value)*3600)
-        degrees,rest=divmod(total,3600);minutes,seconds=divmod(rest,60)
-        return f'{degrees:0{width}d}{minutes:02d}{seconds:02d}{hemi}'
+        absolute=abs(value);degrees=int(absolute);minutes=(absolute-degrees)*60
+        # PAIR accepts decimal minutes. Four decimals preserve airport coordinates
+        # to roughly a tenth of a metre instead of rounding to whole seconds.
+        return f'{degrees:0{width}d}{minutes:07.4f}{hemi}'
     return component(lat,2,'N','S')+component(lon,3,'E','W')
 
 
@@ -89,6 +90,13 @@ def _distance_m(a,b):
 def _expand_airport_references(text):
     """Expand only explicitly referenced IATA/ICAO codes; never geocode bare words."""
     index=_airport_index();used=[]
+    # Several valid three-letter IATA identifiers are ordinary English/aviation
+    # words. Never treat these as locations even after a weak preposition.
+    stop_codes={'THE','AND','FOR','NOT','BUT','ARE','WAS','HAS','CAN','YOU','ALL','ANY',
+                'ONE','TWO','SIX','TEN','AIR','ATC','IFR','VFR','FIR','DME','NDB','GPS',
+                'ILS','RWY','TWY','FLY','LOW','HIGH','NEW','OLD','OFF','OUT','DAY','END',
+                'SEE','USE','NIL','UTC','EST','GMT','YES','WHO','HOW','WHY','NOW','WAY',
+                'TOP','TOO','GET','GOT','SET','PUT','RED','BUS','CAR','BOX','MAP','PDF'}
     bearings={'N':0,'NNE':22.5,'NE':45,'ENE':67.5,'E':90,'ESE':112.5,'SE':135,'SSE':157.5,
               'S':180,'SSW':202.5,'SW':225,'WSW':247.5,'W':270,'WNW':292.5,'NW':315,'NNW':337.5,
               'NORTH':0,'NORTHEAST':45,'EAST':90,'SOUTHEAST':135,'SOUTH':180,'SOUTHWEST':225,
@@ -97,7 +105,7 @@ def _expand_airport_references(text):
     offset=re.compile(r'\b(?P<distance>\d+(?:\.\d+)?)\s*(?P<unit>N\s*M|NM|KM|METERS?|METRES?|M)\s*(?P<bearing>NNE|NE|ENE|ESE|SE|SSE|SSW|SW|WSW|WNW|NW|NNW|N|E|S|W|NORTH|NORTHEAST|EAST|SOUTHEAST|SOUTH|SOUTHWEST|WEST|NORTHWEST)\s*(?:OF\s+)?(?P<code>[A-Z0-9]{3,4})\b')
     def shifted(match):
         code=match.group('code');airport=index.get(code)
-        if not airport:return match.group(0)
+        if not airport or code in stop_codes:return match.group(0)
         unit=re.sub(r'\s+',' ',match.group('unit'))
         distance=float(match.group('distance'))*units[unit]
         if not 0<distance<=2000000:return match.group(0)
@@ -108,7 +116,7 @@ def _expand_airport_references(text):
     direct=re.compile(r'\b(?:AIRPORT|AERODROME|PSN|POSITION|LOCATION|AT|FROM|NEAR|TO)\s+(?P<code>[A-Z0-9]{3,4})\b')
     def located(match):
         code=match.group('code');airport=index.get(code)
-        if not airport:return match.group(0)
+        if not airport or code in stop_codes:return match.group(0)
         used.append({**airport,'context':'named reference'})
         return match.group(0)[:-len(code)]+_coordinate_label([airport['lon'],airport['lat']])
     text=direct.sub(located,text)

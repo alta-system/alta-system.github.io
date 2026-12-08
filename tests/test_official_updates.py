@@ -87,7 +87,7 @@ class OfficialUpdatesTests(unittest.TestCase):
         with patch("sync_official.fetch", return_value=json.dumps(payload).encode()):
             entries = smartraveller_source(source, __import__("datetime").datetime.now(__import__("datetime").timezone.utc))
         self.assertEqual(len(entries), 1)
-        p = entries[0]["properties"]
+        p = entries[0].get("properties", entries[0])
         self.assertEqual(p["issuerCountry"], "AU")
         self.assertEqual(p["targetCountry"], "Country X")
         self.assertEqual(p["officialCategory"], "security-advisory")

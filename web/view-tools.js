@@ -21,14 +21,11 @@ function category(p){
 }
 function emphasized(p){return ['missile','firing','exercise','security','drone'].includes(category(p));}
 function activeVisible(p,now,showActive,activity){return p.officialUpdate===true||showActive||activity(p,now)!=='active';}
-function readState(storage){try{const s=JSON.parse(storage.getItem('alta-view-v1'));if(!s||![1,2,3,4].includes(s.version))return null;if(!Array.isArray(s.center)||s.center.length!==2||!s.center.every(Number.isFinite)||Math.abs(s.center[0])>90||!Number.isFinite(s.zoom)||s.zoom<0||s.zoom>20)return null;return s;}catch{return null;}}
+function readState(storage){try{const s=JSON.parse(storage.getItem('alta-view-v1'));if(!s||![1,2,3,4,5].includes(s.version))return null;if(!Array.isArray(s.center)||s.center.length!==2||!s.center.every(Number.isFinite)||Math.abs(s.center[0])>90||!Number.isFinite(s.zoom)||s.zoom<0||s.zoom>20)return null;return s;}catch{return null;}}
 function migratedControls(state){
- const controls={...(state?.controls||{})};
- if(state&&state.version<4){
-  for(const key of ['other','birds','airport','weather'])controls[key]=false;
-  controls['layer-active']=false;controls['layer-official']=false;
- }
- return controls;
+ // Filter semantics changed. Do not carry forward any pre-v5 checkbox state:
+ // the HTML defaults provide the reviewed military-first set of controls.
+ return state&&state.version<5?{}:{...(state?.controls||{})};
 }
 function original(p){if(p.originalText)return {text:p.originalText,label:p.layer==='NAVWARN'?'公式配信本文（HTML / PDFのテキスト抽出を含む）':'FAA配信の原文本文'};return {text:p.text||'',label:'原文フィールドなし：取得済み本文を表示'};}
 // Calendar periods use the displayed UTC observation time (including archives).

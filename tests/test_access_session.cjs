@@ -8,7 +8,7 @@ function harness(savedHash=null,savedAt=null,now=Date.parse('2026-12-08T12:00:00
  const elements={'#access-panel':panel,'#access-form':form,'#access-message':message,'#access-state':state,'#access-password':input};
  const listeners={},timers=[];
  const document={querySelector:s=>elements[s],addEventListener:(n,fn)=>listeners[n]=fn};
- const config={enabled:true,hash:'a'.repeat(64),salt:'salt',iterations:1000};
+ const config={enabled:true,hash:'0a'.repeat(32),salt:'salt',iterations:1000};
  const context={window:{},document,sessionStorage,Date,Number,Promise,TextEncoder,Uint8Array,
   fetch:async()=>({ok:true,json:async()=>config}),
   crypto:{subtle:{importKey:async()=>({}),deriveBits:async()=>new Uint8Array(32).fill(10).buffer}},
@@ -29,16 +29,16 @@ function harness(savedHash=null,savedAt=null,now=Date.parse('2026-12-08T12:00:00
  assert.equal(fresh.store.has('alta-gate'),false);
  assert.match(fresh.message.textContent,/12時間/);
 
- const valid=harness('a'.repeat(64),Date.parse('2026-12-08T08:00:00Z'));
+ const valid=harness('0a'.repeat(32),Date.parse('2026-12-08T08:00:00Z'));
  await valid.context.window.altaAccessReady;
  assert.equal(valid.panel.hidden,true);
  assert.equal(valid.timers[0].delay,8*60*60*1000);
 
- const legacy=harness('a'.repeat(64),null);
+ const legacy=harness('0a'.repeat(32),null);
  await new Promise(r=>setImmediate(r));
  assert.equal(legacy.panel.hidden,false,'old session without timestamp must re-authenticate');
 
- const elapsed=harness('a'.repeat(64),Date.parse('2026-12-08T00:00:00Z'));
+ const elapsed=harness('0a'.repeat(32),Date.parse('2026-12-08T00:00:00Z'));
  await new Promise(r=>setImmediate(r));
  assert.equal(elapsed.panel.hidden,false,'session older than 12 hours must re-authenticate');
 

@@ -40,7 +40,7 @@ def combine_polygons(results):
     return result,(' / '.join(notes) or None)
 
 def extract(value, bounded_chain=False):
-    text=re.sub(r'\s+',' ',str(value).upper()).translate(str.maketrans({'–':'-','—':'-','−':'-'}))
+    text=re.sub(r'\s+',' ',str(value).upper()).translate(str.maketrans({'–':'-','—':'-','−':'-'})).replace('、',',').replace('，',',').replace('；',';')
     # Restrict interpretation to E) when a full ICAO message is supplied.
     section=re.search(r'(?:^|\s)E\)\s*',text)
     if section and (section.start()==0 or re.search(r'\bNOTAM[NRC]\b|\bQ\)',text[:section.start()])):
@@ -151,7 +151,7 @@ def extract(value, bounded_chain=False):
 
 def reference_points(value):
     """Only reported coordinates; no boundary or radius is inferred."""
-    text=re.sub(r'\s+',' ',str(value).upper()).translate(str.maketrans({'–':'-','—':'-','−':'-'}))
+    text=re.sub(r'\s+',' ',str(value).upper()).translate(str.maketrans({'–':'-','—':'-','−':'-'})).replace('、',',').replace('，',',').replace('；',';')
     # Restrict interpretation to E) when a full ICAO message is supplied.
     section=re.search(r'(?:^|\s)E\)\s*',text)
     if section and (section.start()==0 or re.search(r'\bNOTAM[NRC]\b|\bQ\)',text[:section.start()])):

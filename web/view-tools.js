@@ -7,7 +7,7 @@ function category(p){
  const militaryFeed=['MIL','MILITARY','LMIL','LOCAL_MILITARY'].includes(classification);
  if(/\b(MISSILES?|ROCKETS?|SPACE (LAUNCH|DEBRIS)|RE[ -]?ENTRY)\b|ミサイル|ロケット|导弹|火箭/.test(t))return 'missile';
  if(/\b(LIVE[ -]?FIRING|FIRING|GUNNERY|GUNFIRE|BOMBING|WEAPONS? (EXERCISE|TRAINING))\b|射撃|射爆撃|实弹|射击/.test(t)||/^Q?WM/.test(q))return 'firing';
- if(/\b(?:MILITARY|NAVAL|MIL|ARMED FORCES)\s+(?:EXERCISE|EXER|TRAINING|OPERATIONS?)\b|軍事演習|军事训练|军事演习|军事任务|军演/.test(t))return 'exercise';
+ if(/\b(?:MILITARY|NAVAL|MIL|ARMED FORCES)\s+(?:EXERCISE|EXER|TRAINING)\b|軍事演習|军事训练|军事演习|军事任务|军演/.test(t))return 'exercise';
  if(p.officialUpdate===true&&p.officialCategory==='security-advisory')return 'security';
  if(/\b(?:UAS|UAV|DRONE|RPAS)\b|無人機/.test(t)&&(militaryFeed||/\b(?:MILITARY|MIL|NAVAL|ARMED FORCES|DEFEN[CS]E|WARSHIP)\b|軍事|軍用|国防軍/.test(t)))return 'drone';
  if(militaryFeed||/\b(?:MILITARY|MIL\s+(?:ACTIVITY|ACTIVITIES|OPS?|OPERATIONS?|TRAINING)|TROOP MOVEMENTS?|ARMED FORCES|DEFEN[CS]E FORCES|NAVAL OPERATIONS?|DEPLOYMENT|HOSTILITIES|ARMED CONFLICT|BORDER CLASH|WARSHIP|COMBAT|GPS JAMMING|GNSS INTERFERENCE)\b|軍事活動|軍事作戦|武力紛争|武力衝突|軍隊|国防軍/.test(t))return 'security';

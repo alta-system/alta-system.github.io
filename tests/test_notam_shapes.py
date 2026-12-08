@@ -128,6 +128,15 @@ class SourceGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(shape["circle"]["center"][0], airport["lon"], places=5)
         self.assertAlmostEqual(shape["circle"]["center"][1], airport["lat"], places=5)
 
+    def test_within_radius_of_iata_code_resolves_as_circle(self):
+        shape, warning = extract("MILITARY ACTIVITY WITHIN 5NM OF LHR")
+        self.assertIsNone(warning)
+        self.assertEqual(shape["circle"]["unit"], "NM")
+        self.assertEqual(shape["circle"]["radius"], 5)
+        self.assertEqual(shape["airportReferences"][0]["code"], "LHR")
+        airport = _airport_index()["LHR"]
+        self.assertEqual(shape["circle"]["center"], [airport["lon"], airport["lat"]])
+
     def test_bare_airport_code_is_not_guessed_as_a_position(self):
         shape, warning = extract("LHR LONDON HEATHROW")
         self.assertIsNone(shape)

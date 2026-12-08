@@ -1,0 +1,45 @@
+name: Validate ALTA military-priority changes
+on:
+  push:
+    branches: [military-priority-official-alerts]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python regression tests
+        run: python -m unittest discover -s tests -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Browser logic and export regression tests
+        run: |
+          node tests/test_refresh.cjs
+          node tests/test_monitor.cjs
+          node tests/test_busy_ui.cjs
+          node tests/test_export_filters.cjs
+          node tests/test_shapefile.cjs
+          node tests/test_view_tools.cjs
+          node tests/test_monitor_ui.cjs
+          node tests/test_translation.cjs
+          node tests/test_operations.cjs
+          node tests/test_range_drag.cjs
+          node tests/test_spatial.cjs
+          node tests/test_map_hover.cjs
+          node tests/test_notifications.cjs
+          node tests/test_security.mjs
+      - name: Syntax checks
+        run: |
+          node --check web/app.js
+          node --check web/view-tools.js
+          python -m py_compile scripts/sync_official.py scripts/sync_maritime.py scripts/notam_text.py

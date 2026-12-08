@@ -40,7 +40,7 @@ def combine_polygons(results):
     return result,(' / '.join(notes) or None)
 
 def extract(value, bounded_chain=False):
-    text=re.sub(r'\s+',' ',str(value).upper()).translate(str.maketrans({'–':'-','—':'-','−':'-'}))
+    text=re.sub(r'\s+',' ',str(value).upper()).translate(str.maketrans({'–':'-','—':'-','−':'-'})).replace('、',',').replace('，',',').replace('；',';')
     # Restrict interpretation to E) when a full ICAO message is supplied.
     section=re.search(r'(?:^|\s)E\)\s*',text)
     if section and (section.start()==0 or re.search(r'\bNOTAM[NRC]\b|\bQ\)',text[:section.start()])):
@@ -124,10 +124,15 @@ def extract(value, bounded_chain=False):
         unit=radius[2].replace(' ','');unit='M' if unit.startswith('METER') else unit
         if float(radius[1])*{'NM':1852,'KM':1000,'M':1}[unit]<=2000000:return {'circle':{'center':points[0],'radius':float(radius[1]),'unit':unit}},None
     # Only a stated, straight-line boundary with a contiguous coordinate chain.
-    bounded=re.search(r'\b(?:BOUNDED BY|BOUND BY|BOUNDARY DEFINED BY|AREA DEFINED BY|AREA DEFINED AS|WI AREA|WITHIN AREA|JOINING THE POINTS|FLW COORDS?|FOLLOWING COORDINATES|LATERAL LIMIT AREA FORMED BY THE UNION OF THE (?:FLW|FOLLOWING) POINTS)\b',text)
+    bounded=re.search(r'\b(?:BOUNDED BY|BOUND BY|BOUNDARY DEFINED BY|AREA DEFINED BY|AREA DEFINED AS|AREA FORMED BY|WI AREA|WITHIN AREA|ENCLOSED BY|ENCLOSED WITHIN|DELIMITED BY|JOINING THE POINTS|JOINING THE FOLLOWING POINTS|CONNECTED BY STRAIGHT LINES|POINTS CONNECTED IN ORDER|RECTANGULAR AREA|FOUR POINTS|4 POINTS|FOUR CORNERS|4 CORNERS|FOLLOWING COORDINATES|FLW COORDS?|LATERAL LIMIT AREA FORMED BY THE UNION OF THE (?:FLW|FOLLOWING) POINTS)\b|四点連線|四点を結ぶ|四点で囲まれる|四角形で囲まれる|四点を順に結ぶ',text)
     if bounded and len(points)>=3:
-        if any(not re.fullmatch(r'[\s,;:/\-]*(?:(?:TO|AND|PSN)\s*)?(?:[A-Z]\s*\)\s*)?',text[a.end():b.start()]) for a,b in zip(matches,matches[1:])):
+        # Preserve the coordinate order exactly as published. Accept only explicit
+        # point-to-point separators; never bridge dates, prose, bearings or arcs.
+        separator=r'[\s,;:/\-]*(?:(?:TO|AND|PSN|THEN|FOLLOWED BY|JOINED TO|CONNECTED TO|POSITION|POINT|COORDINATE)\s*)*(?:[A-Z]\s*\)\s*)?'
+        if any(not re.fullmatch(separator,text[a.end():b.start()]) for a,b in zip(matches,matches[1:])):
             return None,'複数の区域または接続が不明な座標列です。'
+        if re.search(r'\b(?:RECTANGULAR AREA|FOUR POINTS|4 POINTS|FOUR CORNERS|4 CORNERS)\b|四点|四角形',text) and len(points)!=4 and points[-1]!=points[0]:
+            return None,'四角形の原文に4地点を特定できません。'
         if points[-1]!=points[0]:points.append(points[0])
         try:
             g=polygon_geometry({'type':'Polygon','coordinates':[points]})
@@ -146,7 +151,7 @@ def extract(value, bounded_chain=False):
 
 def reference_points(value):
     """Only reported coordinates; no boundary or radius is inferred."""
-    text=re.sub(r'\s+',' ',str(value).upper()).translate(str.maketrans({'–':'-','—':'-','−':'-'}))
+    text=re.sub(r'\s+',' ',str(value).upper()).translate(str.maketrans({'–':'-','—':'-','−':'-'})).replace('、',',').replace('，',',').replace('；',';')
     # Restrict interpretation to E) when a full ICAO message is supplied.
     section=re.search(r'(?:^|\s)E\)\s*',text)
     if section and (section.start()==0 or re.search(r'\bNOTAM[NRC]\b|\bQ\)',text[:section.start()])):

@@ -218,3 +218,25 @@ body.map-page{grid-template-rows:auto auto auto minmax(0,1fr)}
 .utc-clock__date{font-size:10px;letter-spacing:.4px;color:#9bb6bf}
 @media(max-width:650px){.utc-clock{padding:4px 6px;gap:5px}.utc-clock [data-utc-time]{font-size:14px}.utc-clock__label{font-size:9px}.utc-clock__date{font-size:9px;letter-spacing:0}}
 @media(max-width:380px){.map-page .brand-mark{display:none}}
+
+
+/* Military-first official publisher updates. */
+.swatch.official,.map-legend i.official{background:#7397ff;border-color:#7397ff}
+.official-updates{padding:12px 0 14px;border-bottom:1px solid var(--line,#263341);margin-bottom:12px}
+.official-updates-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.official-updates-header h3{margin:0;font-size:13px;line-height:1.45}
+#official-updates-count{font-variant-numeric:tabular-nums;color:var(--muted,#9aa8b7);font-weight:600}
+#official-updates-status{margin:5px 0 9px}
+#official-updates-list{display:grid;gap:8px}
+.official-update-item{min-width:0;padding:9px 10px;border:1px solid var(--line,#263341);border-left:3px solid #7397ff;border-radius:7px;background:var(--panel,#101a25)}
+.official-update-heading{font-size:12px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.official-update-heading a{color:var(--text,#e6edf5);text-decoration:none}
+.official-update-heading a:hover{text-decoration:underline}
+.official-update-item>small{display:block;margin-top:4px;color:var(--muted,#9aa8b7);font-size:10px;line-height:1.5}
+.official-update-item>p{font-size:11px;line-height:1.55;margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.official-update-item details{margin-top:7px}
+.official-update-item details summary{font-size:10px;color:var(--muted,#9aa8b7);cursor:pointer}
+.official-update-item pre{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;line-height:1.5;color:var(--text,#e6edf5);background:var(--surface,#0b141e);padding:8px;border-radius:5px}
+.official-source-directory{margin-top:9px}
+#official-source-links{display:grid;gap:6px;padding:8px 0}
+#official-source-links a{font-size:11px;color:var(--muted,#9aa8b7);text-decoration:underline;overflow-wrap:anywhere}

@@ -405,13 +405,15 @@ def refresh_shapes(feed, parser=extract):
         if 'circle' in shape:
             c=shape['circle'];feature['geometry']={'type':'Point','coordinates':c['center']};p['radius_m']=circle_metres(c)['radius_m'];p['accuracy']='text-circle'
         elif 'geometry' in shape:
-            feature['geometry']=shape['geometry'];p.pop('radius_m',None);p['accuracy']='text-trace' if shape['geometry']['type']=='MultiPoint' else 'text-boundary'
+            feature['geometry']=shape['geometry'];p.pop('radius_m',None);p['accuracy']=shape.get('accuracy') or ('text-trace' if shape['geometry']['type']=='MultiPoint' else 'text-boundary')
         else:
             if feature['geometry'] is None:remaining.append(p)
             continue
-        for key in ('unplottedReason','geometryNote','textGeometryWarning','referenceLines','additionalCircles'):p.pop(key,None)
-        for key in ('referenceLines','additionalCircles'):
+        for key in ('unplottedReason','geometryNote','textGeometryWarning','referenceLines','additionalCircles','airportReferences'):p.pop(key,None)
+        for key in ('referenceLines','additionalCircles','airportReferences'):
             if shape.get(key):p[key]=shape[key]
+        if shape.get('geometryNote'):p['geometryNote']=shape['geometryNote']
+        if shape.get('accuracy'):p['accuracy']=shape['accuracy']
         if warning:p['textGeometryWarning']=warning
         if before!=(feature['geometry'],p):changed=True
         if feature not in features:features.append(feature);changed=True

@@ -19,7 +19,7 @@ class SourceGeometryTests(unittest.TestCase):
         self.assertEqual(shape["geometry"]["type"], "Polygon")
         ring = shape["geometry"]["coordinates"][0]
         self.assertEqual(len(ring), 5)
-        self.assertEqual(ring[0], [-140 if False else 140.0, 35.0])
+        self.assertEqual(ring[0], [140.0, 35.0])
         self.assertEqual(ring[1], [140.0, 35.166666666666664])
         self.assertEqual(ring[2], [140.16666666666666, 35.166666666666664])
         self.assertEqual(ring[3], [140.16666666666666, 35.0])
@@ -49,7 +49,8 @@ class SourceGeometryTests(unittest.TestCase):
         )
         shape, warning = extract(text)
         self.assertIsNone(shape)
-        self.assertIsNone(warning)
+        self.assertIsNotNone(warning)
+        self.assertIn("境界", warning)
 
     def test_explicit_circle_remains_a_circle(self):
         shape, warning = extract("MILITARY FIRING WITHIN 5 NM RADIUS OF 3500N14000E")

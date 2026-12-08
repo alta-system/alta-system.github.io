@@ -291,8 +291,9 @@ def smartraveller_source(source, now):
             target_country=title, target_country_code=None,
         )
         if entry:
-            entry["properties"]["issued"] = issued or "発表日時は配信元で確認"
-            entry["properties"]["officialCategory"] = "security-advisory"
+            props = entry["properties"] if entry.get("type") == "Feature" else entry
+            props["issued"] = issued or "発表日時は配信元で確認"
+            props["officialCategory"] = "security-advisory"
             entries.append(entry)
     return entries
 

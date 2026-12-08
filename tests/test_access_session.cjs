@@ -9,7 +9,7 @@ function harness(savedHash=null,savedAt=null,now=Date.parse('2026-12-08T12:00:00
  const listeners={},timers=[];
  const document={querySelector:s=>elements[s],addEventListener:(n,fn)=>listeners[n]=fn};
  const config={enabled:true,hash:'0a'.repeat(32),salt:'salt',iterations:1000};
- const context={window:{},document,sessionStorage,Date,Number,Promise,TextEncoder,Uint8Array,
+ const context={window:{},document,sessionStorage,Date:{now:()=>now},Number,Promise,TextEncoder,Uint8Array,
   fetch:async()=>({ok:true,json:async()=>config}),
   crypto:{subtle:{importKey:async()=>({}),deriveBits:async()=>new Uint8Array(32).fill(10).buffer}},
   setTimeout:(fn,delay)=>{timers.push({fn,delay});return timers.length;},clearTimeout:()=>{},

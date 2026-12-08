@@ -106,9 +106,11 @@ def candidate(feature,refs,now):
     props=result['properties'] if result else missing
     if parsed_text:
         if text_geometry.get('geometry',{}).get('type')=='MultiPoint':
-            result={'type':'Feature','id':country+':'+identifier,'geometry':text_geometry['geometry'],'properties':props};props.pop('radius_m',None);props.pop('unplottedReason',None);props['accuracy']='text-trace'
-        else:props['accuracy']='text-boundary' if 'geometry' in text_geometry else 'text-circle'
+            result={'type':'Feature','id':country+':'+identifier,'geometry':text_geometry['geometry'],'properties':props};props.pop('radius_m',None);props.pop('unplottedReason',None)
+        props['accuracy']=text_geometry.get('accuracy') or ('text-trace' if text_geometry.get('geometry',{}).get('type')=='MultiPoint' else 'text-boundary' if 'geometry' in text_geometry else 'text-circle')
         if text_geometry.get('additionalCircles'):props['additionalCircles']=text_geometry['additionalCircles']
+        if text_geometry.get('geometryNote'):props['geometryNote']=text_geometry['geometryNote']
+        if text_geometry.get('airportReferences'):props['airportReferences']=text_geometry['airportReferences']
     if parsed_text and text_geometry.get('referenceLines'):props['referenceLines']=text_geometry['referenceLines']
     if text_warning:props['textGeometryWarning']=text_warning
     props.update(layer='NOTAM',criticalReasons=critical,altitude=altitude(original+'\n'+translated,record['lower'],record['upper'],qline))

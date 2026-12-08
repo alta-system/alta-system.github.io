@@ -1,8 +1,13 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),V=require('../web/view-tools.js');
-for(const [text,expected]of [['MILITARY EXERCISE WITHIN AREA','exercise'],['ROCKET LAUNCHING','missile'],['LIVE FIRING','firing'],['BIRDTAM BIRD ACTIVITY','birds'],['MILITARY AIRPORT RWY CLOSED DUE WIP','security'],['RWY LIGHTING U/S','airport'],['UAS ACTIVITY','drone'],['RESTRICTED AREA ACTIVATED','other']])assert.equal(V.category({text}),expected,text);
+for(const [text,expected]of [['MILITARY EXERCISE WITHIN AREA','exercise'],['ROCKET LAUNCHING','missile'],['LIVE FIRING','firing'],['BIRDTAM BIRD ACTIVITY','birds'],['MILITARY AIRPORT RWY CLOSED DUE WIP','security'],['RWY LIGHTING U/S','airport'],['UAS ACTIVITY','other'],['MILITARY UAV ACTIVITY','drone'],['MILITARY OPERATIONS','security'],['RESTRICTED AREA ACTIVATED','other']])assert.equal(V.category({text}),expected,text);
 assert.equal(V.emphasized({text:'MILITARY AIRPORT RWY CLOSED'}),true);
 const raw='ORIGINAL\r\n  3500N14000E';assert.equal(V.original({originalText:raw,text:'different'}).text,raw);assert.match(V.original({text:'fallback'}).label,/原文フィールドなし/);
-const state={version:1,center:[35,140],zoom:7,url:'/?region=range&box=1',query:'?region=range',controls:{'include-future':false},rangeCollapsed:true};assert.deepEqual(V.readState({getItem:()=>JSON.stringify(state)}),state);assert.equal(V.readState({getItem:()=>'{broken'}),null);
+const state={version:1,center:[35,140],zoom:7,url:'/?region=range&box=1',query:'?region=range',controls:{'include-future':false},rangeCollapsed:true};assert.deepEqual(V.readState({getItem:()=>JSON.stringify(state)}),state);assert.equal(V.readState({getItem:()=>'{broken'}),null);assert.equal(V.readState({getItem:()=>JSON.stringify({...state,version:3})}).version,3);
+const U=require('../web/monitor-ui.js'),now=Date.parse('2026-12-08T12:00:00Z'),ongoing={validFrom:'2026-12-08T11:00:00Z',validTo:'2026-12-08T13:00:00Z'};
+assert.equal(V.activeVisible(ongoing,now,false,U.activity),false);
+assert.equal(V.activeVisible(ongoing,now,true,U.activity),true);
+assert.equal(V.activeVisible({...ongoing,validFrom:'2026-12-08T13:00:00Z'},now,false,U.activity),true);
+assert.equal(V.activeVisible({officialUpdate:true,...ongoing},now,false,U.activity),true);
 const links=[{},{}];const context={sessionStorage:{getItem:()=>JSON.stringify(state)},location:{href:'https://alta-system.github.io/help.html',origin:'https://alta-system.github.io'},document:{querySelectorAll:()=>links},URL};vm.runInNewContext(fs.readFileSync('web/help-return.js','utf8'),context);assert.equal(links[0].href,'https://alta-system.github.io/?region=range&box=1');state.url='https://example.com';links[0].href='safe';vm.runInNewContext(fs.readFileSync('web/help-return.js','utf8'),context);assert.equal(links[0].href,'safe');
 console.log('Activity categories, raw text preservation, session view and safe help return passed');
 const app=fs.readFileSync('web/app.js','utf8');const start=app.indexOf('let previewId=null;'),end=app.indexOf('function draw(f,anchor)',start);

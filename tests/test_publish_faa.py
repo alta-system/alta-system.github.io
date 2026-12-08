@@ -13,6 +13,18 @@ class PublishTests(unittest.TestCase):
  def test_point_is_not_fabricated_circle(self):
   groups,stats=m.build(payload(feature()),REFS,NOW)
   p=groups['JP'][0];self.assertEqual(p['properties']['accuracy'],'reference-point');self.assertNotIn('radius_m',p['properties']);self.assertEqual(p['geometry']['type'],'MultiPoint')
+ def test_iata_location_field_resolves_without_body_coordinate(self):
+  f=feature();n=f['properties']['coreNOTAMData']['notam'];n['icaoLocation']='';n['location']='LHR';f['geometry']=None
+  groups,stats=m.build(payload(f),REFS,NOW);p=groups['GB'][0]
+  self.assertEqual(p['properties']['accuracy'],'reference-point')
+  self.assertEqual(p['properties']['airportReferences'][0]['code'],'LHR')
+  self.assertEqual(p['geometry']['type'],'MultiPoint')
+  self.assertEqual(p['geometry']['coordinates'],[[-0.4599,51.4707]])
+ def test_icao_location_field_resolves_as_reference_point(self):
+  f=feature();n=f['properties']['coreNOTAMData']['notam'];n['icaoLocation']='EGLL';n['location']='EGLL';f['geometry']=None
+  groups,stats=m.build(payload(f),REFS,NOW);p=groups['GB'][0]
+  self.assertEqual(p['properties']['airportReferences'][0]['kind'],'ICAO')
+  self.assertEqual(p['geometry']['coordinates'],[[-0.4599,51.4707]])
  def test_qline_circle(self):
   f=feature();f['properties']['coreNOTAMData']['notamTranslation']=[{'formattedText':'Q) RJJJ/QWMLW/IV/BO/W/000/100/3500N14000E020\nA) RJTT'}]
   p=m.build(payload(f),REFS,NOW)[0]['JP'][0];self.assertEqual(p['properties']['radius_m'],20*1852);self.assertEqual(p['properties']['accuracy'],'qline-envelope')
@@ -23,10 +35,19 @@ class PublishTests(unittest.TestCase):
   f=feature();f['properties']['coreNOTAMData']['notam']['effectiveEnd']='2026-10-03T00:00:00Z'
   groups,stats=m.build(payload(f),REFS,NOW);self.assertEqual(stats['retained'],0);self.assertEqual(stats['excludedInactive'],1)
   f=feature();f['properties']['coreNOTAMData']['notam']['type']='C';self.assertEqual(m.build(payload(f),REFS,NOW)[1]['excludedInactive'],1)
- def test_null_geometry_retained(self):
-  f=feature();f['geometry']=None;self.assertEqual(m.build(payload(f),REFS,NOW)[1]['unplotted'],1)
- def test_invalid_polygon_not_repaired(self):
-  f=feature();f['geometry']={'type':'Polygon','coordinates':[[[1,1],[2,2]]]};self.assertEqual(m.build(payload(f),REFS,NOW)[1]['unplotted'],1)
+ def test_null_geometry_uses_only_explicit_airport_reference_point(self):
+  f=feature();f['geometry']=None
+  p=m.build(payload(f),REFS,NOW)[0]['JP'][0]
+  self.assertEqual(p['properties']['accuracy'],'reference-point')
+  self.assertEqual(p['geometry']['type'],'MultiPoint')
+  self.assertNotIn('radius_m',p['properties'])
+ def test_invalid_polygon_is_not_repaired_but_airport_reference_is_retained(self):
+  f=feature();f['geometry']={'type':'Polygon','coordinates':[[[1,1],[2,2]]]}
+  p=m.build(payload(f),REFS,NOW)[0]['JP'][0]
+  self.assertEqual(p['properties']['accuracy'],'reference-point')
+  self.assertIn('geometryWarning',p['properties'])
+  self.assertEqual(p['geometry']['type'],'MultiPoint')
+  self.assertNotIn('radius_m',p['properties'])
  def test_invalid_time_flagged(self):
   f=feature();f['properties']['coreNOTAMData']['notam']['effectiveEnd']='bad'
   p=m.build(payload(f),REFS,NOW)[0]['JP'][0];self.assertEqual(p['properties']['timeStatus'],'invalid-time')

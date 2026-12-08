@@ -67,7 +67,7 @@ def publish(state,output,status='ok',error=None):
         entries.append(dict(code=code,name=catalog[code]['name'],region=catalog[code]['region'],file=code+'.json',count=len(plotted),unplotted=len(unplotted),**meta))
         stats['plotted']+=len(plotted);stats['unplotted']+=len(unplotted)
         for f in records:
-            accuracy=f['properties'].get('accuracy');stats['referencePoints']+=accuracy=='reference-point';stats['approximateCircles']+=accuracy=='qline-envelope';stats['textShapes']+=accuracy in ('text-boundary','text-circle')
+            accuracy=f['properties'].get('accuracy');stats['referencePoints']+=accuracy=='reference-point';stats['approximateCircles']+=accuracy=='qline-envelope';stats['textShapes']+=accuracy in ('text-boundary','text-arc-boundary','text-circle')
     coverage={c:state.get('baselineSuccess',{}).get(c) for c in CLASSES}
     complete=all(coverage.values()) and bool(state.get('watermark'))
     index=dict(schemaVersion=1,demo=False,environment='production',source=SOURCE,status=status,generatedAt=now,lastAttempt=state.get('lastAttempt'),lastSuccess=state.get('lastSuccess'),generation=generation,scope='FAA five classifications; supplied records only, not guaranteed worldwide completeness',stats=stats,countries=entries,coverage=coverage,coverageComplete=complete,deltaSince=state.get('watermark'),syncMode=state.get('mode'),coverageGap=state.get('coverageGap',False))
@@ -79,15 +79,15 @@ def sync(state_path,output):
     state=json.loads(state_path.read_text()) if state_path.exists() else dict(version=1,records={},baselineAttempts={},baselineSuccess={})
     now=date(utcnow())
     # Parser updates can improve saved geometry without any additional FAA call.
-    reparsed=state.get('parserVersion')!='inclusive-notam-v11'
+    reparsed=state.get('parserVersion')!='inclusive-notam-v12'
     state['records']={k:f for k,f in state['records'].items() if classify_notam(f['properties'].get('text',''),f['properties'].get('qcode',''),f['properties'].get('feedClassification') or f['properties'].get('classification',''))}
-    state['parserVersion']='inclusive-notam-v11'
+    state['parserVersion']='inclusive-notam-v12'
     for f in state['records'].values():
         props=f['properties']
         props.update(layer='NOTAM',criticalReasons=classify_notam(props.get('text',''),props.get('qcode',''),props.get('feedClassification') or props.get('classification','')),altitude=altitude(props.get('text',''),props.get('lower'),props.get('upper'),props.get('qline','')))
-        if props.get('accuracy') not in ('reference-point','qline-envelope','text-circle','text-boundary','text-trace',None):continue
+        if props.get('accuracy') not in ('reference-point','qline-envelope','text-circle','text-boundary','text-arc-boundary','text-trace',None):continue
         shape,warning=extract(props.get('originalText') or props.get('text',''))
-        if not shape and props.get('accuracy') in ('text-circle','text-boundary','text-trace'):
+        if not shape and props.get('accuracy') in ('text-circle','text-boundary','text-arc-boundary','text-trace'):
             f['geometry']=None;props.pop('radius_m',None);props.pop('accuracy',None);props.pop('referenceLines',None)
             props['unplottedReason']=warning or '本文の境界を確定できません。'
             props['textGeometryWarning']=props['unplottedReason'];reparsed=True
@@ -95,11 +95,14 @@ def sync(state_path,output):
             c=shape['circle'];f['geometry']={'type':'Point','coordinates':c['center']}
             props.update(radius_m=c['radius']*{'NM':1852,'KM':1000,'M':1}[c['unit']],accuracy='text-circle');reparsed=True
         elif shape and 'geometry' in shape:
-            f['geometry']=shape['geometry'];props['accuracy']='text-trace' if shape['geometry']['type']=='MultiPoint' else 'text-boundary';props.pop('radius_m',None);reparsed=True
+            f['geometry']=shape['geometry'];props['accuracy']=shape.get('accuracy') or ('text-trace' if shape['geometry']['type']=='MultiPoint' else 'text-boundary');props.pop('radius_m',None);reparsed=True
         if shape:
-            props.pop('unplottedReason',None);props.pop('textGeometryWarning',None);props.pop('referenceLines',None);props.pop('additionalCircles',None)
+            props.pop('unplottedReason',None);props.pop('textGeometryWarning',None);props.pop('referenceLines',None);props.pop('additionalCircles',None);props.pop('geometryNote',None);props.pop('airportReferences',None)
             if shape.get('additionalCircles'):props['additionalCircles']=shape['additionalCircles']
             if shape.get('referenceLines'):props['referenceLines']=shape['referenceLines']
+            if shape.get('geometryNote'):props['geometryNote']=shape['geometryNote']
+            if shape.get('airportReferences'):props['airportReferences']=shape['airportReferences']
+            if shape.get('accuracy'):props['accuracy']=shape['accuracy']
             if warning:props['textGeometryWarning']=warning
     if reparsed:write_json(state_path,state);publish(state,output,'error' if state.get('error') else 'ok',state.get('error'))
     if state.get('lastAttempt') and (now-date(state['lastAttempt'])).total_seconds()<1800:

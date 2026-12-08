@@ -1,18 +1,27 @@
 /* Display-only categories: do not discard provider records. */
 (function(root){
 const labels={missile:'ミサイル・ロケット',firing:'射撃・武器',exercise:'軍事演習',security:'安全保障',drone:'無人機',other:'その他の空域・活動',birds:'鳥・野生動物',airport:'滑走路・施設',weather:'気象・滑走路の気象'};
-function category(p){const t=String(p.originalText||p.text||'').toUpperCase(),q=String(p.qcode||'');
+function category(p){
+ const t=String(p.originalText||p.text||'').toUpperCase(),q=String(p.qcode||'');
+ const classification=String(p.feedClassification||p.classification||'').toUpperCase();
+ const militaryFeed=['MIL','MILITARY','LMIL','LOCAL_MILITARY'].includes(classification);
  if(/\b(MISSILES?|ROCKETS?|SPACE (LAUNCH|DEBRIS)|RE[ -]?ENTRY)\b|ミサイル|ロケット|导弹|火箭/.test(t))return 'missile';
  if(/\b(LIVE[ -]?FIRING|FIRING|GUNNERY|GUNFIRE|BOMBING|WEAPONS? (EXERCISE|TRAINING))\b|射撃|射爆撃|实弹|射击/.test(t)||/^Q?WM/.test(q))return 'firing';
- if(/\b(?:MILITARY|NAVAL|MIL|ARMED FORCES)\s+(?:EXERCISE|EXER|TRAINING|OPERATIONS?)\b|軍事演習|军事训练|军事演习|军事任务|军演/.test(t))return 'exercise';
+ if(/\b(?:MILITARY|NAVAL|MIL|ARMED FORCES)\s+(?:EXERCISE|EXER|TRAINING)\b|軍事演習|军事训练|军事演习|军事任务|军演/.test(t))return 'exercise';
  if(p.officialUpdate===true&&p.officialCategory==='security-advisory')return 'security';
- if(/\b(TERRORISM|TERRORIST|HOSTILITIES|ARMED CONFLICT|NATIONAL SECURITY|FLIGHT PROHIBITION|GPS JAMMING|GNSS INTERFERENCE|MILITARY|ARMED FORCES|DEFEN[CS]E|NAVAL|NAVY|ARMY|AIR FORCE|MARINES?|WARSHIP|COMBAT|MILITARY OPERATION|DEPLOYMENT|TROOPS?)\b|テロ|武力紛争|軍事|防衛|国防|自衛隊|海軍|空軍|陸軍|国防部|军事|军队|海军|空军|陆军/.test(t))return 'security';
+ if(/\b(?:UAS|UAV|DRONE|RPAS)\b|無人機/.test(t)&&(militaryFeed||/\b(?:MILITARY|MIL|NAVAL|ARMED FORCES|DEFEN[CS]E|WARSHIP)\b|軍事|軍用|国防軍/.test(t)))return 'drone';
+ if(militaryFeed||/\b(?:MILITARY|MIL\s+(?:ACTIVITY|ACTIVITIES|OPS?|OPERATIONS?|TRAINING)|TROOP MOVEMENTS?|ARMED FORCES|DEFEN[CS]E FORCES|NAVAL OPERATIONS?|DEPLOYMENT|HOSTILITIES|ARMED CONFLICT|BORDER CLASH|WARSHIP|COMBAT|GPS JAMMING|GNSS INTERFERENCE)\b|軍事活動|軍事作戦|武力紛争|武力衝突|軍隊|国防軍/.test(t))return 'security';
+ if(/\b(TERRORISM|TERRORIST|HOSTILITIES|ARMED CONFLICT|NATIONAL SECURITY|GPS JAMMING|GNSS INTERFERENCE)\b|テロ|国家安全保障|武力紛争|武力衝突/.test(t))return 'security';
+ if(/\bFLIGHT PROHIBITION\b/.test(t))return 'other';
  if(/\b(?:WEATHER|WX|METEOROLOGICAL|VISIBILITY|CEILING|TURBULENCE|QNH|WIND|THUNDERSTORMS?|METAR|TAF|WINDSHEAR|LLWS|RVR|SNOW|ICE|ICY|FOG|VOLCANIC ASH|STRONG WINDS?)\b|気象|雷雨|視程|降雪|着氷/.test(t))return 'weather';
  if(/\b(BIRD(?:S|TAM)?|WILDLIFE|BIRDSTRIKE)\b|鳥群|鳥の群れ/.test(t))return 'birds';
  if(/\b(RWY|RUNWAY|TWY|TAXIWAY|ILS|VOR|APRON|AERODROME|AIRPORT|LIGHTING)\b[\s\S]{0,100}\b(CLOSED|CLSD|WIP|WORK|WORKS|CONSTRUCTION|MAINTENANCE|U\/S|UNSERVICEABLE|OUTAGE|NOT AVBL|UNAVAILABLE)\b|滑走路.*(?:工事|閉鎖|故障)/.test(t))return 'airport';
- if(/\b(UAS|UAV|DRONE|RPAS)\b|無人機/.test(t))return 'drone';return 'other';}
-function emphasized(p){return ['missile','firing','exercise','security'].includes(category(p));}
-function readState(storage){try{const s=JSON.parse(storage.getItem('alta-view-v1'));if(!s||![1,2].includes(s.version))return null;if(!Array.isArray(s.center)||s.center.length!==2||!s.center.every(Number.isFinite)||Math.abs(s.center[0])>90||!Number.isFinite(s.zoom)||s.zoom<0||s.zoom>20)return null;return s;}catch{return null;}}
+ if(/\b(UAS|UAV|DRONE|RPAS)\b|無人機/.test(t))return 'other';
+ return 'other';
+}
+function emphasized(p){return ['missile','firing','exercise','security','drone'].includes(category(p));}
+function activeVisible(p,now,showActive,activity){return p.officialUpdate===true||showActive||activity(p,now)!=='active';}
+function readState(storage){try{const s=JSON.parse(storage.getItem('alta-view-v1'));if(!s||![1,2,3].includes(s.version))return null;if(!Array.isArray(s.center)||s.center.length!==2||!s.center.every(Number.isFinite)||Math.abs(s.center[0])>90||!Number.isFinite(s.zoom)||s.zoom<0||s.zoom>20)return null;return s;}catch{return null;}}
 function original(p){if(p.originalText)return {text:p.originalText,label:p.layer==='NAVWARN'?'公式配信本文（HTML / PDFのテキスト抽出を含む）':'FAA配信の原文本文'};return {text:p.text||'',label:'原文フィールドなし：取得済み本文を表示'};}
 // Calendar periods use the displayed UTC observation time (including archives).
 function monthCutoff(now,months=3){const d=new Date(now),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-months);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();}
@@ -61,5 +70,5 @@ function altitudeText(p,unit='ft',includeOriginal=true){
 function bandLabels(unit){const first=unit==='m'?'3,048 m':unit==='fl'?'100 ×100 ft（FL100相当）':'10,000 ft',second=unit==='m'?'9,144 m':unit==='fl'?'300 ×100 ft（FL300相当）':'30,000 ft';return {unlimited:'上限なし（UNL）',low:'上限が '+first+' 以下',mid:'上限が '+first+' 超〜'+second+' 以下',high:'上限が '+second+' 超',unknown:'上限高度が不明'};}
 function altitudeBasis(p){return {'F/G':'NOTAM本文の下限・上限（F/G項）',provider:'配信元の高度情報','Q-line envelope':'Q行の高度範囲（概略）'}[p.altitude?.basis]||'高度情報の出典不明';}
 function reasonText(p){const names={'missile/rocket':'ミサイル・ロケット','live-fire/weapons':'射撃・武器の活動','military-exercise':'軍事演習','security-incident':'安全保障上の事象','security-restriction':'安全保障上の制限','cn-critical':'中国語本文の軍事・危険情報','jp-critical':'日本語本文の軍事・危険情報','ICAO-WM':'射撃などを示すQコード','military-feed-candidate':'軍事関連として配信','military-word-candidate':'軍事関連の語句を含む','restricted-area-candidate':'制限・禁止・危険区域の記載','warning-or-restricted-qcode-candidate':'警告活動・制限区域のQコード'};return (p.criticalReasons||p.matches||[]).map(x=>names[x]||x).join(' / ')||'情報なし';}
-const api={labels,category,emphasized,readState,original,monthCutoff,oldStart,startKnown,startPeriod,defaultPeriods,periodLabels,periodMatches,upperBand,upperHeight,parseHeight,altitudeMatches,altitudeText,bandLabels,altitudeBasis,reasonText};root.AltaView=api;if(typeof module!=='undefined')module.exports=api;
+const api={labels,category,emphasized,activeVisible,readState,original,monthCutoff,oldStart,startKnown,startPeriod,defaultPeriods,periodLabels,periodMatches,upperBand,upperHeight,parseHeight,altitudeMatches,altitudeText,bandLabels,altitudeBasis,reasonText};root.AltaView=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

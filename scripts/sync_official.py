@@ -17,7 +17,7 @@ from datetime import datetime, timezone, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin
 from urllib.request import Request, build_opener
 
 from update_airspace import ROOT, NoRedirect, write_json, utcnow, date
@@ -242,7 +242,7 @@ def rss_source(source, now, old_entries):
         published = parse_published(row["published"])
         if published and published < cutoff:
             continue
-        link = checked_url(row["link"], source["allowed_hosts"])
+        link = checked_url(urljoin(source["url"], row["link"]), source["allowed_hosts"])
         selected.append((row, published))
     selected = selected[:MAX_ITEMS_PER_FEED]
     entries = []

@@ -37,9 +37,11 @@ jobs:
           node tests/test_spatial.cjs
           node tests/test_map_hover.cjs
           node tests/test_notifications.cjs
+          node tests/test_access_session.cjs
           node tests/test_security.mjs
       - name: Syntax checks
         run: |
           node --check web/app.js
           node --check web/view-tools.js
+          node --check web/access.js
           python -m py_compile scripts/sync_official.py scripts/sync_maritime.py scripts/notam_text.py

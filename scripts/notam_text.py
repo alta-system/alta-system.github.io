@@ -213,8 +213,8 @@ def circle_metres(c):
     return {'center':c['center'],'radius_m':c['radius']*{'NM':1852,'KM':1000,'M':1}[c['unit']]}
 
 def combine_polygons(results):
-    """Keep separate source-order polygons, traces and explicit circles."""
-    polygons=[];lines=[];circles=[];extra=[];notes=[]
+    """Keep separate source-order polygons, traces, arc provenance and explicit circles."""
+    polygons=[];lines=[];circles=[];extra=[];notes=[];geometry_notes=[];airport_refs=[];accuracies=[]
     for i,(shape,warning) in enumerate(results,1):
         if shape and 'geometry' in shape:
             g=shape['geometry']
@@ -222,6 +222,9 @@ def combine_polygons(results):
         if shape:
             lines.extend(shape.get('referenceLines',[]));extra.extend(shape.get('additionalCircles',[]))
             if 'circle' in shape:circles.append(shape['circle'])
+            if shape.get('geometryNote'):geometry_notes.append(shape['geometryNote'])
+            if shape.get('airportReferences'):airport_refs.extend(shape['airportReferences'])
+            if shape.get('accuracy'):accuracies.append(shape['accuracy'])
         if warning:notes.append(f'区域{i}: {warning}')
     if polygons:result={'geometry':{'type':'MultiPolygon','coordinates':polygons}};extra=[circle_metres(c) for c in circles]+extra
     elif circles:result={'circle':circles[0]};extra=[circle_metres(c) for c in circles[1:]]+extra
@@ -229,6 +232,11 @@ def combine_polygons(results):
     else:return None,' / '.join(notes) or '多角形を確定できません。'
     if lines:result['referenceLines']=lines
     if extra:result['additionalCircles']=extra
+    if 'text-arc-boundary' in accuracies:result['accuracy']='text-arc-boundary'
+    if geometry_notes:result['geometryNote']=' / '.join(dict.fromkeys(geometry_notes))
+    if airport_refs:
+        unique={(p['code'],p.get('context'),p.get('bearing'),p.get('distance')):p for p in airport_refs}
+        result['airportReferences']=list(unique.values())
     return result,(' / '.join(notes) or None)
 
 def extract(value, bounded_chain=False):
@@ -243,7 +251,15 @@ def extract(value, bounded_chain=False):
         return d.zfill(width)+mi.zfill(2)+(se.zfill(2) if se else '')+h
     text=re.sub(r"(?<![\d.])(\d{1,3})[°:\- ](\d{2}(?:\.\d+)?)(?:[':\- ](\d{2}(?:\.\d+)?))?[\"' ]*([NSEW])\b",packed,text)
     text=re.sub(r'\b([NS])\s*(\d{4}(?:\d{2})?(?:\.\d+)?)\s*([EW])\s*(\d{5}(?:\d{2})?(?:\.\d+)?)\b',lambda m:m[2]+m[1]+' '+m[4]+m[3],text)
+    text,airport_refs=_expand_airport_references(text)
     text=re.sub(r'\((?:APRX\s+)?\d+(?:\.\d+)?\s*(?:NM|KM)\s+[^()]*\)', lambda m:m[0] if PAIR.search(m[0]) or 'RADIUS' in m[0] else '', text)
+    def attach(shape):
+        if not shape:return shape
+        if airport_refs:
+            shape['airportReferences']=airport_refs
+            note='空港コードをオフライン参照表から座標化：'+', '.join(f"{p['code']}（{p['kind']}）" for p in airport_refs)
+            shape['geometryNote']=' / '.join(x for x in (shape.get('geometryNote'),note) if x)
+        return shape
     # Independent repeated definitions include FAA's 'WI AN AREA DEFINED AS'.
     definitions=re.split(r'\b(?:WI\s+AN\s+)?AREA\s+DEFINED\s+AS\b',text)
     if len(definitions)>2 and not PAIR.search(definitions[0]):
@@ -272,9 +288,14 @@ def extract(value, bounded_chain=False):
         shapes=[extract('AREA BOUNDED BY '+b) for b in blocks[1:]]
         return combine_polygons(shapes)
     matches=list(PAIR.finditer(text))
-    if not matches:return None,None
+    if not matches:
+        return (attach({'geometry':{'type':'MultiPoint','coordinates':[]},'accuracy':'reference-point'}),'航空コードを解決できませんでした。') if airport_refs else (None,None)
     try:points=[coord(m) for m in matches]
     except ValueError:return None,'本文の座標形式・値を解釈できません。'
+    arc_clauses=list(ARC_CLAUSE.finditer(text))
+    if arc_clauses:
+        shape,warning=_explicit_arc_polygon(text,matches,arc_clauses)
+        return attach(shape),warning
     geometry_text=re.sub(r'\(APRX\s+[^()]*\)', '', text[:matches[-1].end()])
     complex_path=re.search(r'\b(ARC|SECTOR|FAN[ -]?SHAPED|SEMICIRCLE|SEMI[ -]CIRCLE|CLOCKWISE|ANTICLOCKWISE|COUNTERCLOCKWISE|BORDER|COASTLINE|ALONG|EXCLUDING|EXCEPT)\b|\b\d{1,3}\s*(?:DEG|DEGREES)\b',geometry_text)
     if complex_path:return None,'円弧・沿岸・除外区域等を含む本文は自動で境界を確定しません。'
@@ -301,7 +322,7 @@ def extract(value, bounded_chain=False):
             if merged:
                 if merged.get('geometry',{}).get('type')=='MultiPolygon' and len(merged['geometry']['coordinates'])==1:
                     merged['geometry']={'type':'Polygon','coordinates':merged['geometry']['coordinates'][0]}
-                return merged,warning
+                return attach(merged),warning
     # One unambiguous centre and one radius with an explicit unit.
     radius=re.search(r'\b(?:WI|WITHIN)\s+(\d+(?:\.\d+)?)\s*(NM|N M|KM|METERS?|M)\s+(?:RADIUS\s+)?(?:OF|CENT(?:ER|RE)(?:D)?\s+(?:ON|AT))\s*',text)
     if not radius:radius=re.search(r'\b(?:RADIUS\s+(?:OF\s+)?)(\d+(?:\.\d+)?)\s*(NM|N M|KM|METERS?|M)\b',text)
@@ -314,7 +335,7 @@ def extract(value, bounded_chain=False):
             return combine_polygons([(c,None) for c in circles])
     if radius and len(points)==1 and 0<float(radius[1]):
         unit=radius[2].replace(' ','');unit='M' if unit.startswith('METER') else unit
-        if float(radius[1])*{'NM':1852,'KM':1000,'M':1}[unit]<=2000000:return {'circle':{'center':points[0],'radius':float(radius[1]),'unit':unit}},None
+        if float(radius[1])*{'NM':1852,'KM':1000,'M':1}[unit]<=2000000:return attach({'circle':{'center':points[0],'radius':float(radius[1]),'unit':unit}}),None
     # Only a stated, straight-line boundary with a contiguous coordinate chain.
     bounded=re.search(r'\b(?:BOUNDED BY|BOUND BY|BOUNDARY DEFINED BY|AREA DEFINED BY|AREA DEFINED AS|AREA FORMED BY|WI AREA|WITHIN AREA|ENCLOSED BY|ENCLOSED WITHIN|DELIMITED BY|JOINING THE POINTS|JOINING THE FOLLOWING POINTS|CONNECTED BY STRAIGHT LINES|POINTS CONNECTED IN ORDER|RECTANGULAR AREA|FOUR POINTS|4 POINTS|FOUR CORNERS|4 CORNERS|FOLLOWING COORDINATES|FLW COORDS?|LATERAL LIMIT AREA FORMED BY THE UNION OF THE (?:FLW|FOLLOWING) POINTS)\b|四点連線|四点を結ぶ|四点で囲まれる|四角形で囲まれる|四点を順に結ぶ',text)
     if bounded and len(points)>=3:
@@ -336,8 +357,12 @@ def extract(value, bounded_chain=False):
                 for j,(c,d) in enumerate(edges):
                     if j<=i+1 or (i==0 and j==len(edges)-1):continue
                     if cross(a,b,c)*cross(a,b,d)<0 and cross(c,d,a)*cross(c,d,b)<0:raise ValueError('crossing')
-            return {'geometry':g},None
-        except ValueError:return {'geometry':{'type':'MultiPoint','coordinates':points},'referenceLines':[points]},'原文の座標を記載順に結線（交差を含むため塗りつぶしなし）。'
+            return attach({'geometry':g}),None
+        except ValueError:return attach({'geometry':{'type':'MultiPoint','coordinates':points},'referenceLines':[points]}),'原文の座標を記載順に結線（交差を含むため塗りつぶしなし）。'
+    if airport_refs:
+        unique_points=list(dict.fromkeys(tuple(p) for p in points))
+        return attach({'geometry':{'type':'MultiPoint','coordinates':[list(p) for p in unique_points]},
+                       'accuracy':'reference-point'}),'空港コード由来の参照点です。危険区域の境界・半径は示していません。'
     return None,'本文に座標はありますが、境界・半径を一意に確定できません。'
 
 
@@ -354,6 +379,7 @@ def reference_points(value):
         return d.zfill(width)+mi.zfill(2)+(se.zfill(2) if se else '')+h
     text=re.sub(r"(?<![\d.])(\d{1,3})[°:\- ](\d{2}(?:\.\d+)?)(?:[':\- ](\d{2}(?:\.\d+)?))?[\"' ]*([NSEW])\b",packed,text)
     text=re.sub(r'\b([NS])\s*(\d{4}(?:\d{2})?(?:\.\d+)?)\s*([EW])\s*(\d{5}(?:\d{2})?(?:\.\d+)?)\b',lambda m:m[2]+m[1]+' '+m[4]+m[3],text)
+    text,_=_expand_airport_references(text)
     points=[]
     for m in PAIR.finditer(text):
         try:

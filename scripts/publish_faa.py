@@ -5,7 +5,7 @@ requests per fetch; no automatic retry. Never falls back to staging data.
 """
 import argparse, base64, gzip, hashlib, json, re
 from collections import defaultdict
-from notam_text import extract
+from notam_text import extract, airport_reference
 from hazard_rules import classify_notam, altitude
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,6 +29,9 @@ def country_for(n, refs):
         value=str(n.get(key) or '').upper().strip()
         if value in refs['icao']:
             return refs['icao'][value], '参照地点のICAOコード（OurAirports照合）'
+        airport=airport_reference(value)
+        if airport and re.fullmatch(r'[A-Z]{2}',str(airport.get('country') or '')):
+            return airport['country'], 'IATA / ICAO空港コード（オフライン座標表・参照地点）'
     location=str(n.get('location') or '').upper().strip()
     if str(n.get('classification') or '').upper() in ('DOM','DOMESTIC','FDC','LMIL','LOCAL_MILITARY') and location in refs['faaLocal']:
         return refs['faaLocal'][location], '参照地点のFAAローカルコード（OurAirports照合）'
@@ -113,6 +116,22 @@ def candidate(feature,refs,now):
         if text_geometry.get('airportReferences'):props['airportReferences']=text_geometry['airportReferences']
     if parsed_text and text_geometry.get('referenceLines'):props['referenceLines']=text_geometry['referenceLines']
     if text_warning:props['textGeometryWarning']=text_warning
+    # NMS may provide only an ICAO location field, with no code repeated in the message body.
+    location_code=text(n.get('icaoLocation') or n.get('location')).strip().upper()
+    airport=airport_reference(location_code)
+    if airport:
+        reference=dict(airport,context='NOTAM location code')
+        props['airportReferences']=list({(x.get('code'),x.get('context')):x for x in
+            [*(props.get('airportReferences') or []),reference]}.values())
+        if result and result.get('geometry',{}).get('type')=='MultiPoint':
+            coords=result['geometry']['coordinates']
+            point=[airport['lon'],airport['lat']]
+            if point not in coords:coords.append(point)
+            props['accuracy']='reference-point'
+            props['geometryNote']='NOTAMの空港コードから参照地点を追加。危険区域の境界・半径を示すものではありません。'
+        elif not result and [airport['lon'],airport['lat']] not in points:
+            points.append([airport['lon'],airport['lat']])
+            props['geometryNote']='NOTAMの空港コードから参照地点を追加。危険区域の境界・半径を示すものではありません。'
     props.update(layer='NOTAM',criticalReasons=critical,altitude=altitude(original+'\n'+translated,record['lower'],record['upper'],qline))
     props.update(environment='production',countryBasis=basis,matches=reasons,
         location=text(n.get('location')),icaoLocation=text(n.get('icaoLocation')),classification=text(n.get('classification')),

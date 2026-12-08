@@ -9,12 +9,13 @@ function category(p){
  if(/\b(LIVE[ -]?FIRING|FIRING|GUNNERY|GUNFIRE|BOMBING|WEAPONS? (EXERCISE|TRAINING))\b|射撃|射爆撃|实弹|射击/.test(t)||/^Q?WM/.test(q))return 'firing';
  if(/\b(?:MILITARY|NAVAL|MIL|ARMED FORCES)\s+(?:EXERCISE|EXER|TRAINING|OPERATIONS?)\b|軍事演習|军事训练|军事演习|军事任务|军演/.test(t))return 'exercise';
  if(p.officialUpdate===true&&p.officialCategory==='security-advisory')return 'security';
- if(militaryFeed||/\b(?:MIL(?:ITARY)?\s+(?:ACTIVITY|ACTIVITIES|OPS?|OPERATIONS?|TRAINING)|TROOP MOVEMENTS?|ARMED FORCES|DEFEN[CS]E FORCES|NAVAL OPERATIONS?|MILITARY OPERATION|DEPLOYMENT|HOSTILITIES|ARMED CONFLICT|BORDER CLASH|WARSHIP|COMBAT|GPS JAMMING|GNSS INTERFERENCE)\b|軍事活動|軍事作戦|武力紛争|武力衝突|軍隊|国防軍/.test(t))return 'security';
+ if(/\b(?:UAS|UAV|DRONE|RPAS)\b|無人機/.test(t)&&(militaryFeed||/\b(?:MILITARY|MIL|NAVAL|ARMED FORCES|DEFEN[CS]E|WARSHIP)\b|軍事|軍用|国防軍/.test(t)))return 'drone';
+ if(militaryFeed||/\b(?:MILITARY|MIL\s+(?:ACTIVITY|ACTIVITIES|OPS?|OPERATIONS?|TRAINING)|TROOP MOVEMENTS?|ARMED FORCES|DEFEN[CS]E FORCES|NAVAL OPERATIONS?|DEPLOYMENT|HOSTILITIES|ARMED CONFLICT|BORDER CLASH|WARSHIP|COMBAT|GPS JAMMING|GNSS INTERFERENCE)\b|軍事活動|軍事作戦|武力紛争|武力衝突|軍隊|国防軍/.test(t))return 'security';
  if(/\b(TERRORISM|TERRORIST|NATIONAL SECURITY|FLIGHT PROHIBITION)\b|テロ|国家安全保障/.test(t))return 'other';
  if(/\b(?:WEATHER|WX|METEOROLOGICAL|VISIBILITY|CEILING|TURBULENCE|QNH|WIND|THUNDERSTORMS?|METAR|TAF|WINDSHEAR|LLWS|RVR|SNOW|ICE|ICY|FOG|VOLCANIC ASH|STRONG WINDS?)\b|気象|雷雨|視程|降雪|着氷/.test(t))return 'weather';
  if(/\b(BIRD(?:S|TAM)?|WILDLIFE|BIRDSTRIKE)\b|鳥群|鳥の群れ/.test(t))return 'birds';
  if(/\b(RWY|RUNWAY|TWY|TAXIWAY|ILS|VOR|APRON|AERODROME|AIRPORT|LIGHTING)\b[\s\S]{0,100}\b(CLOSED|CLSD|WIP|WORK|WORKS|CONSTRUCTION|MAINTENANCE|U\/S|UNSERVICEABLE|OUTAGE|NOT AVBL|UNAVAILABLE)\b|滑走路.*(?:工事|閉鎖|故障)/.test(t))return 'airport';
- if(/\b(UAS|UAV|DRONE|RPAS)\b|無人機/.test(t))return militaryFeed?'drone':'other';
+ if(/\b(UAS|UAV|DRONE|RPAS)\b|無人機/.test(t))return 'other';
  return 'other';
 }
 function emphasized(p){return ['missile','firing','exercise','security','drone'].includes(category(p));}

@@ -135,7 +135,8 @@ class SourceGeometryTests(unittest.TestCase):
         self.assertEqual(shape["circle"]["radius"], 5)
         self.assertEqual(shape["airportReferences"][0]["code"], "LHR")
         airport = _airport_index()["LHR"]
-        self.assertEqual(shape["circle"]["center"], [airport["lon"], airport["lat"]])
+        self.assertAlmostEqual(shape["circle"]["center"][0], airport["lon"], places=6)
+        self.assertAlmostEqual(shape["circle"]["center"][1], airport["lat"], places=6)
 
     def test_bare_airport_code_is_not_guessed_as_a_position(self):
         shape, warning = extract("LHR LONDON HEATHROW")

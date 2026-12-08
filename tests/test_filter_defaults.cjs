@@ -4,7 +4,7 @@ function checked(selector){
  const escaped=selector.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  const m=html.match(new RegExp('<input[^>]*'+escaped+'[^>]*>','i'));
  assert(m,'missing '+selector);
- return /\\schecked(?:\\s|>)/i.test(m[0]);
+ return /\schecked(?:\s|>)/i.test(m[0]);
 }
 for(const key of ['missile','firing','exercise','security','drone'])assert.equal(checked('data-category="'+key+'"'),true,key);
 for(const key of ['other','birds','airport','weather'])assert.equal(checked('data-category="'+key+'"'),false,key);

@@ -124,7 +124,7 @@ def _expand_airport_references(text):
     radius_ref=re.compile(r'\b(?P<prefix>(?:RADIUS(?:\s+OF)?|CENTERED\s+ON|CENTRED\s+ON)\s+)(?P<code>[A-Z0-9]{3,4})\b')
     def circle_centre(match):
         code=match.group('code');airport=index.get(code)
-        if not airport:return match.group(0)
+        if not airport or code in stop_codes:return match.group(0)
         used.append({**airport,'context':'circle centre'})
         return match.group('prefix')+_coordinate_label([airport['lon'],airport['lat']])
     text=radius_ref.sub(circle_centre,text)
@@ -132,7 +132,7 @@ def _expand_airport_references(text):
     within_radius=re.compile(r'\b(?:WITHIN|WI)\s+(?P<distance>\d+(?:\.\d+)?)\s*(?P<unit>NM|N\s*M|KM|METERS?|METRES?)\s+OF\s+(?P<code>[A-Z0-9]{3,4})\b')
     def within_centre(match):
         code=match.group('code');airport=index.get(code)
-        if not airport:return match.group(0)
+        if not airport or code in stop_codes:return match.group(0)
         unit=re.sub(r'\s+','',match.group('unit').upper())
         used.append({**airport,'context':'within radius centre'})
         return f"WITHIN {match.group('distance')}{unit} RADIUS OF {_coordinate_label([airport['lon'],airport['lat']])}"

@@ -70,3 +70,27 @@ The six region tabs are now display scopes and camera presets. Country checkboxe
 Prototype gate: set repository Secret `ALTA_VIEW_PASSWORD` to your own password (do not reuse the reference site's password). A salted PBKDF2 verifier is generated into the deployment only. Without this Secret, the prototype remains public and displays a setup-pending label. This client-side gate is bypassable and does not protect public JSON or repository content. Cloudflare Access/server-side authentication is required for actual data access control.
 
 Tests: `python -m unittest discover -s tests -v`, `node tests/test_refresh.cjs`, `node tests/test_monitor.cjs`.
+
+
+## Military-first view and official government alerts (2026-12-08)
+
+The initial alert view ranks military/security-relevant items first: missile and rocket activity, firing/weapons, military exercises, security incidents and military-related unmanned systems. Generic aviation categories such as birds, airport works, weather and miscellaneous activity are excluded from the initial view; the existing filters can still be enabled manually. Existing region tabs, country selection, saved map state, archive, notification, PDF and GIS workflows are retained.
+
+The map also has a separate official-government / defence advisory layer. The bounded supplemental collector in `scripts/sync_official.py` is configured in `config/official_sources.json` and is called by the existing `scripts/sync_maritime.py` job. Automatically collected sources currently include:
+
+- Japan Ministry of Defense official RSS: `https://www.mod.go.jp/j/rss/news.xml`
+- UK Ministry of Defence Atom feed: `https://www.gov.uk/government/organisations/ministry-of-defence.atom`
+- Government of India Press Information Bureau RSS: `https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3`
+- Australian DFAT Smartraveller public country-advice API: `https://www.smartraveller.gov.au/destinations-export`
+
+The source directory also links to verified official information pages for U.S. MARAD and Department of State advisories, Canadian National Defence, China's Ministry of National Defense, NGA, Japan Coast Guard, and existing NAVAREA warning authorities. A portal link is not described as an automated feed. More national feeds may be added when their official endpoint and format can be verified.
+
+Official entries preserve the issuing institution and issuer country separately from the advisory's target country. Original text and publisher URLs are retained. If no explicit geographic boundary can be extracted, the entry stays in the official-update list and is not assigned a fabricated map location. Official updates with published coordinate chains are parsed using the same conservative geometry rules.
+
+The collector uses bounded HTTPS requests, allowlisted publisher hosts, the existing scheduled GitHub Actions job and static JSON deployment. It adds no paid API, database, always-on server, new runtime service, or browser-to-provider requests. It follows the existing 30-minute publication cycle. Provider outages preserve the last successful source snapshot and expose the source status.
+
+This is an expanding set of verified official feeds and portals, not comprehensive coverage of every country's government or every warning. The absence of an item does not mean no warning has been issued. Official release filtering is keyword-based and can miss wording outside its current rules; source links should be checked for operational decisions.
+
+Text geometry now recognizes explicit rectangle/four-point and additional straight-line boundary phrases in English and Japanese. It preserves coordinate order and closes an area only when the source explicitly defines it as a bounded area. Ambiguous chains, routes, arcs, exclusions, self-crossings and other complex geometries remain flagged rather than being converted to invented circles. Explicit center-and-radius statements remain circles. Q-line envelopes remain approximate circles and are labeled as such.
+
+Regression coverage includes `tests/test_notam_shapes.py` and `tests/test_official_updates.py`, in addition to the existing Python and Node test suites.

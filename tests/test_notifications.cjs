@@ -1,5 +1,10 @@
-const assert=require('node:assert/strict'),M=require('../web/monitor-core.js');
+const assert=require('node:assert/strict'),M=require('../web/monitor-core.js'),U=require('../web/monitor-ui.js');
+assert.equal(U.noticeLifetime,24*60*60*1000);
 const now=Date.parse('2026-10-16T03:00:00Z'),box=[20,120,45,150];
+assert.equal(U.freshNotice({at:now-23*60*60*1000},now),true);
+assert.equal(U.freshNotice({at:now-24*60*60*1000},now),false);
+assert.equal(U.freshNotice({at:now+1000},now),false);
+assert.equal(U.pruneNotices(new Map([['recent',{notificationReceivedAt:now-23*60*60*1000}],['old',{notificationReceivedAt:now-25*60*60*1000}]]),now).size,1);
 const f=(id,p={})=>({id,geometry:{type:'Point',coordinates:[140,35]},properties:{name:id,text:'exercise',issued:new Date(now-1000).toISOString(),...p}});
 let a=f('a'),all=new Map([['a',a]]),r=M.notificationScan(null,all,[a],box,now);
 assert.equal(r.events.length,1);
@@ -15,4 +20,4 @@ const outside=f('d');outside.geometry.coordinates=[0,0];all.set('d',outside);
 r=M.notificationScan(r.state,all,[outside],box,now+7000);assert.equal(r.events.length,0);
 const old=f('old',{issued:new Date(now-14400000).toISOString()});
 assert.equal(M.notificationScan(null,new Map([['old',old]]),[old],box,now).events.length,0);
-console.log('Notification new/update/activation/initial/bounds regression passed');
+console.log('Notification new/update/activation/bounds and 24-hour expiry regression passed');

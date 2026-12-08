@@ -8,14 +8,7 @@ let savedView=null;try{savedView=AltaView.readState(sessionStorage);}catch{}
 const viewKey=p=>['region','countries','box'].map(k=>p.get(k)||'').join('|');
 if(savedView&&params.has('region')&&viewKey(params)!==viewKey(new URLSearchParams(savedView.query||'')))savedView=null;
 if(savedView&&!params.has('region'))for(const [k,v]of new URLSearchParams(savedView.query||''))if(['region','countries','box'].includes(k))params.set(k,v);
-const rememberedControls={...(savedView?.controls||{})};
-if(savedView&&savedView.version<4){
- // One-time migration: remove every unrelated / non-military category from
- // previously saved views, even if an older session had opted them in.
- for(const key of ['other','birds','airport','weather'])rememberedControls[key]=false;
- rememberedControls['layer-active']=false;
- rememberedControls['layer-official']=false;
-}
+const rememberedControls=AltaView.migratedControls(savedView);
 const filterSelector='[data-kind],[data-category],[data-altitude],[data-period],#layer-notam,#layer-marine,#layer-official,#layer-active,#alt-labels';
 for(const el of document.querySelectorAll(filterSelector)){const key=el.id||el.dataset.kind||el.dataset.category||(el.dataset.period?'period-'+el.dataset.period:'altitude-'+el.dataset.altitude);if(typeof rememberedControls[key]==='boolean')el.checked=rememberedControls[key];}
 if(savedView)$('#search').value=typeof savedView.search==='string'?savedView.search:'';

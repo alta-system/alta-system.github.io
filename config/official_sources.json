@@ -8,7 +8,9 @@
       "url": "https://www.mod.go.jp/j/rss/news.xml",
       "format": "rss",
       "portal": "https://www.mod.go.jp/j/rss/index.html",
-      "allowed_hosts": ["www.mod.go.jp"]
+      "allowed_hosts": [
+        "www.mod.go.jp"
+      ]
     },
     {
       "id": "jp-mod-updates",
@@ -18,7 +20,9 @@
       "url": "https://www.mod.go.jp/j/rss/update.xml",
       "format": "rss",
       "portal": "https://www.mod.go.jp/j/rss/index.html",
-      "allowed_hosts": ["www.mod.go.jp"]
+      "allowed_hosts": [
+        "www.mod.go.jp"
+      ]
     },
     {
       "id": "uk-mod",
@@ -28,7 +32,22 @@
       "url": "https://www.gov.uk/government/organisations/ministry-of-defence.atom",
       "format": "atom",
       "portal": "https://www.gov.uk/government/organisations/ministry-of-defence",
-      "allowed_hosts": ["www.gov.uk"]
+      "allowed_hosts": [
+        "www.gov.uk"
+      ]
+    },
+    {
+      "id": "in-pib",
+      "name": "Press Information Bureau — Government of India",
+      "authority": "インド政府・Press Information Bureau",
+      "country": "IN",
+      "url": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
+      "format": "rss",
+      "portal": "https://www.pib.gov.in/ViewRss.aspx?lang=1&reg=48",
+      "allowed_hosts": [
+        "pib.gov.in",
+        "www.pib.gov.in"
+      ]
     }
   ],
   "apis": [
@@ -39,7 +58,9 @@
       "country": "AU",
       "url": "https://www.smartraveller.gov.au/destinations-export",
       "portal": "https://www.smartraveller.gov.au/our-role/resources",
-      "allowed_hosts": ["www.smartraveller.gov.au"],
+      "allowed_hosts": [
+        "www.smartraveller.gov.au"
+      ],
       "kind": "travel-advisory"
     }
   ],
@@ -92,6 +113,27 @@
       "url": "https://msi.nga.mil/NavWarnings",
       "scope": "世界各地の航行警報",
       "collection": "既存の自動取得対象"
+    },
+    {
+      "name": "カナダ・National Defence / Canadian Armed Forces",
+      "country": "CA",
+      "url": "https://www.canada.ca/en/department-national-defence/corporate/news.html",
+      "scope": "国防省・カナダ軍の報道発表、メディア注意喚起",
+      "collection": "公式ポータル。RSSリンクは公開ページから確認する方式"
+    },
+    {
+      "name": "カナダ政府・RSSフィード一覧",
+      "country": "CA",
+      "url": "https://www.canada.ca/en/news/subscribe-emails.html",
+      "scope": "National Defenceを含む政府機関別RSS案内",
+      "collection": "公式ポータル"
+    },
+    {
+      "name": "米国務省・Travel Advisories / RSS",
+      "country": "US",
+      "url": "https://travel.state.gov/content/travel/en/rss.html",
+      "scope": "各国向け渡航・安全注意情報。対象国別の公式注意情報",
+      "collection": "公式RSS案内ページ"
     }
   ]
 }

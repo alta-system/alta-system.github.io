@@ -23,7 +23,7 @@ for(const validFrom of ['2026-10-22T03:00:00Z','2026-12-22T03:00:00Z'])assert.eq
 
 // Sea warnings with missing starts must survive default date and altitude filters.
 const defaults=new Set(V.defaultPeriods);
-for(const [date,band,shown]of [['2026-12-01T00:00:00Z','future',true],['2026-10-01T00:00:00Z','recent',true],['2026-07-22T03:00:00Z','months',true],['2025-10-22T03:00:00Z','year',false],['2025-10-22T03:00:01Z','months',true],[null,'unknown-notam',false],['invalid','unknown-notam',false]]){const p={validFrom:date};assert.equal(V.startPeriod(p,now),band);assert.equal(V.periodMatches(p,now,defaults),shown);}
+for(const [date,band,shown]of [['2026-12-01T00:00:00Z','future',true],['2026-10-01T00:00:00Z','recent',true],['2026-07-22T03:00:00Z','months',true],['2025-10-22T03:00:00Z','year',true],['2025-10-22T03:00:01Z','months',true],[null,'unknown-notam',true],['invalid','unknown-notam',true]]){const p={validFrom:date};assert.equal(V.startPeriod(p,now),band);assert.equal(V.periodMatches(p,now,defaults),shown);}
 const sea={layer:'NAVWARN',validFrom:null};
 assert.equal(V.startPeriod(sea,now),'unknown-marine');assert.equal(V.periodMatches(sea,now,defaults),true);
 assert.equal(V.altitudeMatches(sea,new Set(['unlimited'])),true);

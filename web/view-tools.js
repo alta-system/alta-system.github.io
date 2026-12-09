@@ -21,11 +21,11 @@ function category(p){
 }
 function emphasized(p){return ['missile','firing','exercise','security','drone'].includes(category(p));}
 function activeVisible(p,now,showActive,activity){return p.officialUpdate===true||showActive||activity(p,now)!=='active';}
-function readState(storage){try{const s=JSON.parse(storage.getItem('alta-view-v1'));if(!s||![1,2,3,4,5,6].includes(s.version))return null;if(!Array.isArray(s.center)||s.center.length!==2||!s.center.every(Number.isFinite)||Math.abs(s.center[0])>90||!Number.isFinite(s.zoom)||s.zoom<0||s.zoom>20)return null;return s;}catch{return null;}}
+function readState(storage){try{const s=JSON.parse(storage.getItem('alta-view-v1'));if(!s||![1,2,3,4,5,6,7].includes(s.version))return null;if(!Array.isArray(s.center)||s.center.length!==2||!s.center.every(Number.isFinite)||Math.abs(s.center[0])>90||!Number.isFinite(s.zoom)||s.zoom<0||s.zoom>20)return null;return s;}catch{return null;}}
 function migratedControls(state){
  // Filter semantics changed. Do not carry forward any pre-v5 checkbox state:
  // the HTML defaults provide the reviewed military-first set of controls.
- return state&&state.version<6?{}:{...(state?.controls||{})};
+ return state&&state.version<7?{}:{...(state?.controls||{})};
 }
 function original(p){if(p.originalText)return {text:p.originalText,label:p.layer==='NAVWARN'?'公式配信本文（HTML / PDFのテキスト抽出を含む）':'FAA配信の原文本文'};return {text:p.text||'',label:'原文フィールドなし：取得済み本文を表示'};}
 // Calendar periods use the displayed UTC observation time (including archives).
@@ -33,7 +33,7 @@ function monthCutoff(now,months=3){const d=new Date(now),day=d.getUTCDate();d.se
 function startKnown(p){return Number.isFinite(Date.parse(p.validFrom||''));}
 function oldStart(p,now){const start=Date.parse(p.validFrom||'');return Number.isFinite(start)&&start<=monthCutoff(now);}
 function startPeriod(p,now){const start=Date.parse(p.validFrom||'');if(!Number.isFinite(start))return p.layer==='NAVWARN'?'unknown-marine':'unknown-notam';if(start>now)return 'future';if(start<=monthCutoff(now,12))return 'year';if(start<=monthCutoff(now,3))return 'months';return 'recent';}
-const defaultPeriods=['future','recent','months','unknown-marine'];
+const defaultPeriods=['future','recent','months','year','unknown-notam','unknown-marine'];
 const periodLabels={future:'開始前',recent:'開始から3か月未満',months:'開始から3か月〜1年未満',year:'開始から1年以上','unknown-notam':'開始日時不明の空域警報','unknown-marine':'開始日時不明の海域警報'};
 function periodMatches(p,now,chosen){return chosen.has(startPeriod(p,now));}
 const unitNames={FT:'ft',FEET:'ft',FOOT:'ft',M:'m',METER:'m',METERS:'m',METRE:'m',METRES:'m',KM:'km',KILOMETER:'km',KILOMETERS:'km',KILOMETRE:'km',KILOMETRES:'km',FL:'fl'};

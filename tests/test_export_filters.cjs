@@ -23,7 +23,7 @@ for(const validFrom of ['2026-10-22T03:00:00Z','2026-12-22T03:00:00Z'])assert.eq
 
 // Sea warnings with missing starts must survive default date and altitude filters.
 const defaults=new Set(V.defaultPeriods);
-for(const [date,band,shown]of [['2026-12-01T00:00:00Z','future',true],['2026-10-01T00:00:00Z','recent',true],['2026-07-22T03:00:00Z','months',true],['2025-10-22T03:00:00Z','year',false],['2025-10-22T03:00:01Z','months',true],[null,'unknown-notam',false],['invalid','unknown-notam',false]]){const p={validFrom:date};assert.equal(V.startPeriod(p,now),band);assert.equal(V.periodMatches(p,now,defaults),shown);}
+for(const [date,band,shown]of [['2026-12-01T00:00:00Z','future',true],['2026-10-01T00:00:00Z','recent',true],['2026-07-22T03:00:00Z','months',true],['2025-10-22T03:00:00Z','year',true],['2025-10-22T03:00:01Z','months',true],[null,'unknown-notam',true],['invalid','unknown-notam',true]]){const p={validFrom:date};assert.equal(V.startPeriod(p,now),band);assert.equal(V.periodMatches(p,now,defaults),shown);}
 const sea={layer:'NAVWARN',validFrom:null};
 assert.equal(V.startPeriod(sea,now),'unknown-marine');assert.equal(V.periodMatches(sea,now,defaults),true);
 assert.equal(V.altitudeMatches(sea,new Set(['unlimited'])),true);
@@ -43,18 +43,21 @@ assert.match(V.bandLabels('m').low,/3,048 m/);
 const fs=require('node:fs'),vm=require('node:vm'),app=fs.readFileSync('web/app.js','utf8');
 const a=app.indexOf('const altitudeBands=new Set'),b=app.indexOf('for(const c of chosen)',a);
 let chosenPeriods=new Set(V.defaultPeriods),chosenAltitudes=new Set(['unlimited']);
-const ctx={AltaView:V,AltaUI:require('../web/monitor-ui.js'),clock:()=>now,categories:new Set(['exercise']),kinds:new Set(['Danger']),query:'',expired:()=>false,showActive:false,
+const ctx={AltaView:V,AltaUI:require('../web/monitor-ui.js'),clock:()=>now,categories:new Set(['exercise']),kinds:new Set(['Danger']),query:'',expired:()=>false,showActive:true,showOfficial:true,
  document:{querySelectorAll:q=>[...(q.includes('data-period')?chosenPeriods:chosenAltitudes)].map(x=>({dataset:q.includes('data-period')?{period:x}:{altitude:x}}))},
- $:selector=>({checked:selector==='#layer-active'?ctx.showActive:true})};vm.createContext(ctx);vm.runInContext(app.slice(a,b)+';globalThis.matches=matches;',ctx);
+ $:selector=>({checked:selector==='#layer-active'?ctx.showActive:selector==='#layer-official'?ctx.showOfficial:true})};vm.createContext(ctx);vm.runInContext(app.slice(a,b)+';globalThis.matches=matches;',ctx);
 assert.equal(ctx.matches({...sea,type:'Danger',text:'MILITARY EXERCISE'}),true);
-assert.equal(ctx.matches({layer:'NOTAM',type:'Danger',text:'MILITARY EXERCISE',upper:'UNL',validFrom:null}),false);
+assert.equal(ctx.matches({layer:'NOTAM',type:'Danger',text:'MILITARY EXERCISE',upper:'UNL',validFrom:null}),true);
 assert.equal(ctx.matches({layer:'NOTAM',type:'Danger',text:'MILITARY EXERCISE',upper:'UNL',validFrom:'2026-04-01T00:00:00Z'}),true);
-assert.equal(ctx.matches({layer:'NOTAM',type:'Danger',text:'MILITARY EXERCISE',upper:'UNL',validFrom:'2024-04-01T00:00:00Z'}),false);
+assert.equal(ctx.matches({layer:'NOTAM',type:'Danger',text:'MILITARY EXERCISE',upper:'UNL',validFrom:'2024-04-01T00:00:00Z'}),true);
 const activeNotice={layer:'NOTAM',type:'Danger',text:'MILITARY EXERCISE',upper:'UNL',validFrom:'2026-10-22T02:00:00Z',validTo:'2026-10-22T04:00:00Z'};
-assert.equal(ctx.matches(activeNotice),false);
-ctx.showActive=true;
 assert.equal(ctx.matches(activeNotice),true);
 ctx.showActive=false;
+assert.equal(ctx.matches(activeNotice),false);
+ctx.showActive=true;
+assert.equal(ctx.matches({officialUpdate:true,type:'Official',layer:'OFFICIAL',text:'GENERAL ANNOUNCEMENT',validFrom:'2024-04-01T00:00:00Z'}),true);
+ctx.showOfficial=false;
+assert.equal(ctx.matches({officialUpdate:true,type:'Official',layer:'OFFICIAL',text:'GENERAL ANNOUNCEMENT'}),false);
 console.log('Independent sea/air dates, three-month/year defaults, active-alert opt-in, all altitude units and real render predicate passed');
 
 // A single height selection accepts equivalent values from different source units.

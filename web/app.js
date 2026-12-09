@@ -8,7 +8,7 @@ let savedView=null;try{savedView=AltaView.readState(sessionStorage);}catch{}
 const viewKey=p=>['region','countries','box'].map(k=>p.get(k)||'').join('|');
 if(savedView&&params.has('region')&&viewKey(params)!==viewKey(new URLSearchParams(savedView.query||'')))savedView=null;
 if(savedView&&!params.has('region'))for(const [k,v]of new URLSearchParams(savedView.query||''))if(['region','countries','box'].includes(k))params.set(k,v);
-const legacyDisplayState=Boolean(savedView&&savedView.version<5);
+const legacyDisplayState=Boolean(savedView&&savedView.version<6);
 const rememberedControls=AltaView.migratedControls(savedView);
 const filterSelector='[data-kind],[data-category],[data-altitude],[data-period],#layer-notam,#layer-marine,#layer-official,#layer-active,#alt-labels';
 for(const el of document.querySelectorAll(filterSelector)){const key=el.id||el.dataset.kind||el.dataset.category||(el.dataset.period?'period-'+el.dataset.period:'altitude-'+el.dataset.altitude);if(typeof rememberedControls[key]==='boolean')el.checked=rememberedControls[key];}
@@ -46,7 +46,7 @@ if(map&&savedView)map.setView(savedView.center,savedView.zoom,{animate:false});
 if(map){L.control.zoom({position:'bottomright'}).addTo(map);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);group=L.featureGroup().addTo(map);}
 
 function syncURL(){const p=new URLSearchParams(location.search);p.delete('country');p.set('countries',[...selectedCountries].sort().join(','));p.set('region',region);if(rangeBox)p.set('box',JSON.stringify(rangeBox));else p.delete('box');history.replaceState(null,'',location.pathname+'?'+p.toString());}
-function saveView(){if(!map||!index)return;const c=map.getCenter();const controls={};for(const el of document.querySelectorAll(filterSelector))controls[el.id||el.dataset.kind||el.dataset.category||(el.dataset.period?'period-'+el.dataset.period:'altitude-'+el.dataset.altitude)]=el.checked;try{sessionStorage.setItem('alta-view-v1',JSON.stringify({version:5,url:location.pathname+location.search,query:location.search,center:[c.lat,c.lng],zoom:map.getZoom(),controls,search:$('#search').value,rangeCollapsed,archiveFile:archiveAt?$('#archive-time').value:null,archiveDate:archiveAt?$('#archive-date').value:null,pdf:[...selectedAlerts]}));}catch{}}
+function saveView(){if(!map||!index)return;const c=map.getCenter();const controls={};for(const el of document.querySelectorAll(filterSelector))controls[el.id||el.dataset.kind||el.dataset.category||(el.dataset.period?'period-'+el.dataset.period:'altitude-'+el.dataset.altitude)]=el.checked;try{sessionStorage.setItem('alta-view-v1',JSON.stringify({version:6,url:location.pathname+location.search,query:location.search,center:[c.lat,c.lng],zoom:map.getZoom(),controls,search:$('#search').value,rangeCollapsed,archiveFile:archiveAt?$('#archive-time').value:null,archiveDate:archiveAt?$('#archive-date').value:null,pdf:[...selectedAlerts]}));}catch{}}
 window.addEventListener('pagehide',saveView);if(map)map.on('moveend',saveView);$('#help-link').addEventListener('click',saveView);
 function allFeatures(){const m=new Map();for(const data of feeds.values()){
  for(const f of data.features||[])if(!expired(f.properties))m.set(f.id,f);

@@ -2,10 +2,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 for(const [text,expected]of [['MILITARY EXERCISE WITHIN AREA','exercise'],['ROCKET LAUNCHING','missile'],['LIVE FIRING','firing'],['BIRDTAM BIRD ACTIVITY','birds'],['MILITARY AIRPORT RWY CLOSED DUE WIP','security'],['RWY LIGHTING U/S','airport'],['UAS ACTIVITY','other'],['MILITARY UAV ACTIVITY','drone'],['MILITARY OPERATIONS','security'],['TERRORISM WARNING','security'],['GNSS INTERFERENCE','security'],['RESTRICTED AREA ACTIVATED','other']])assert.equal(V.category({text}),expected,text);
 assert.equal(V.emphasized({text:'MILITARY AIRPORT RWY CLOSED'}),true);
 const raw='ORIGINAL\r\n  3500N14000E';assert.equal(V.original({originalText:raw,text:'different'}).text,raw);assert.match(V.original({text:'fallback'}).label,/原文フィールドなし/);
-const state={version:1,center:[35,140],zoom:7,url:'/?region=range&box=1',query:'?region=range',controls:{'include-future':false},rangeCollapsed:true};assert.deepEqual(V.readState({getItem:()=>JSON.stringify(state)}),state);assert.equal(V.readState({getItem:()=>'{broken'}),null);assert.equal(V.readState({getItem:()=>JSON.stringify({...state,version:5})}).version,5);
+const state={version:1,center:[35,140],zoom:7,url:'/?region=range&box=1',query:'?region=range',controls:{'include-future':false},rangeCollapsed:true};assert.deepEqual(V.readState({getItem:()=>JSON.stringify(state)}),state);assert.equal(V.readState({getItem:()=>'{broken'}),null);assert.equal(V.readState({getItem:()=>JSON.stringify({...state,version:6})}).version,5);
 assert.deepEqual(V.migratedControls({...state,version:3,controls:{other:true,birds:true,airport:true,weather:true,'layer-active':true,'layer-official':true,'data-category':'x'}}),{});
-assert.deepEqual(V.migratedControls({...state,version:5,controls:{other:true,'layer-notam':false,'period-future':false,search:'stale'}}),{});
-assert.deepEqual(V.migratedControls({...state,version:6,controls:{other:false,'layer-notam':true,'period-future':true}}),{other:false,'layer-notam':true,'period-future':true});
+assert.deepEqual(V.migratedControls({...state,version:6,controls:{other:true,'layer-notam':false,'period-future':false,search:'stale'}}),{});
+assert.deepEqual(V.migratedControls({...state,version:6,controls:{other:false,'layer-notam':true,'period-future':true}}),{});
+assert.deepEqual(V.migratedControls({...state,version:7,controls:{other:false,'layer-notam':true,'period-future':true}}),{other:false,'layer-notam':true,'period-future':true});
 assert.deepEqual(V.migratedControls(null),{});
 const U=require('../web/monitor-ui.js'),now=Date.parse('2026-12-08T12:00:00Z'),ongoing={validFrom:'2026-12-08T11:00:00Z',validTo:'2026-12-08T13:00:00Z'};
 assert.equal(V.activeVisible(ongoing,now,false,U.activity),false);

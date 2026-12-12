@@ -229,7 +229,7 @@ async function refresh(first=false){
  }catch{$('#notice').textContent='警報一覧を読み込めませんでした。前回の表示を残しています。';throw Error('JSON synchronization failed');}
  finally{loading=false;$('#refresh').disabled=false;releaseBusy();}
 }
-$('#tabs').onclick=e=>{const b=e.target.closest('[data-region]');if(!b)return;rangeDrawing=false;rangeStart=null;region=b.dataset.region;if(region==='range'){rangeCollapsed=false;if(!rangeBox)useCurrentRange();}updateChoices();syncURL();if(index)refresher.manual();};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-region]');if(!b)return;rangeDrawing=false;rangeStart=null;region=b.dataset.region;if(region==='range'){rangeCollapsed=false;if(!rangeBox)useCurrentRange();}else if(AltaMonitor.regions[region]){const [lat,lon,zoom]=AltaMonitor.regions[region].view;map?.setView([lat,lon],zoom,{animate:false});}updateChoices();syncURL();if(index)refresher.manual();};
 $('#countries-clear').onclick=()=>{region='custom';selectedCountries.clear();syncURL();updateChoices();render(true);};
 $('#map-style').onchange=()=>{const value=$('#map-style').value;$('#map').dataset.style=value;try{localStorage.setItem('alta-map-style',value);}catch{}};
 try{const saved=localStorage.getItem('alta-map-style');if(['standard','light','dark'].includes(saved))$('#map-style').value=saved;}catch{}

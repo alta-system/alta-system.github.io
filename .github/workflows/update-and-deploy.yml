@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: airspace-pages
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -52,6 +52,7 @@ jobs:
           node tests/test_notifications.cjs
           node tests/test_security.mjs
       - name: Sync FAA worldwide classifications and changes
+        if: github.event_name != 'push'
         continue-on-error: true
         env:
           FAA_CLIENT_ID: ${{ secrets.FAA_CLIENT_ID }}

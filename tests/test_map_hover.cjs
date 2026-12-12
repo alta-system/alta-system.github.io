@@ -24,3 +24,17 @@ context.draw({id:'partial',geometry:{type:'Polygon',coordinates:[[[140,35],[141,
 assert.equal(rendered.at(-1).children.length,2);
 assert.deepEqual(Array.from(rendered.at(-1).children[1].coords[0]),[35,142]);
 console.log('Independent polygon and unfilled source-order trace rendered under one alert');
+
+const coordinateHandlers={},coordinateOutput={textContent:''};
+const coordinateContext={map:{on:(name,handler)=>{coordinateHandlers[name]=handler;}},$:()=>coordinateOutput};
+vm.createContext(coordinateContext);
+const coordinateStart=source.indexOf('function cursorCoordinateText('),coordinateEnd=source.indexOf('\nfunction syncURL',coordinateStart);
+assert(coordinateStart>=0&&coordinateEnd>coordinateStart,'cursor coordinate handlers must be installed');
+vm.runInContext(source.slice(coordinateStart,coordinateEnd),coordinateContext);
+assert.equal(coordinateContext.cursorCoordinateText({lat:35.123456,lng:139.123456}),'緯度 35.12346°N / 経度 139.12346°E');
+assert.equal(coordinateContext.cursorCoordinateText({lat:-33.9,lng:-70.6}),'緯度 33.90000°S / 経度 70.60000°W');
+coordinateHandlers.mousemove({latlng:{lat:35.5,lng:139.75}});
+assert.equal(coordinateOutput.textContent,'緯度 35.50000°N / 経度 139.75000°E');
+coordinateHandlers.mouseout();
+assert.equal(coordinateOutput.textContent,'カーソル位置 —');
+console.log('Live cursor coordinates: decimal precision, hemispheres and mouse events passed');

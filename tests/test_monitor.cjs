@@ -11,3 +11,14 @@ assert.deepEqual(m.coordinateText('353000N1394500E'),[35.5,139.75]);
 assert.deepEqual(m.coordinateText('3530S0030W'),[-35.5,-.5]);
 assert.deepEqual(m.coordinateText('35.5,139.75'),[35.5,139.75]);
 for(const s of ['3560N13945E','9100N13945E','3530N18100E','3530N1394560E','hello'])assert.throws(()=>m.coordinateText(s));
+
+const scopeCatalog=[{code:'US',region:'Americas'},{code:'JP',region:'Asia'},{code:'IR',region:'Asia'},{code:'ZZ',region:'Other'}];
+const scopeEntries=[{code:'US',region:'Americas'},{code:'JP',region:'Asia'},{code:'IR',region:'Asia'},{code:'ZZ',region:'Other'}];
+assert.deepEqual(m.feedScope(scopeEntries,scopeCatalog,'Asia',new Set()).map(x=>x.code),['JP','ZZ']);
+assert.deepEqual(m.feedScope(scopeEntries,scopeCatalog,'MiddleEast',new Set()).map(x=>x.code),['IR','ZZ']);
+assert.deepEqual(m.feedScope(scopeEntries,scopeCatalog,'custom',new Set(['US'])).map(x=>x.code),['US','ZZ']);
+assert.deepEqual(m.feedScope(scopeEntries,scopeCatalog,'all',new Set()).map(x=>x.code),['US','JP','IR','ZZ']);
+const merged=m.mergeFeed({features:[{id:'a'},{id:'b',version:1}],unplotted:[{id:'u'}]},{features:[{id:'b',version:2},{id:'c'}],unplotted:[{id:'u',version:2},{id:'v'}]});
+assert.deepEqual(merged.features,[{id:'a'},{id:'b',version:2},{id:'c'}]);
+assert.deepEqual(merged.unplotted,[{id:'u',version:2},{id:'v'}]);
+console.log('monitor: region-first feed scope, cached-feed merge, and duplicate prevention passed');

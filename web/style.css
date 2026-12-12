@@ -240,3 +240,6 @@ body.map-page{grid-template-rows:auto auto auto minmax(0,1fr)}
 .official-source-directory{margin-top:9px}
 #official-source-links{display:grid;gap:6px;padding:8px 0}
 #official-source-links a{font-size:11px;color:var(--muted,#9aa8b7);text-decoration:underline;overflow-wrap:anywhere}
+
+.cursor-coordinates{position:absolute;right:56px;bottom:12px;z-index:650;max-width:calc(100% - 76px);padding:7px 10px;border:1px solid #45616c;border-radius:5px;background:#0b1b2ded;color:#e6f5f1;font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.1px;box-shadow:0 3px 12px #0005;white-space:nowrap;pointer-events:none}
+@media(max-width:650px){.cursor-coordinates{right:54px;bottom:10px;padding:6px 8px;font-size:10px;max-width:calc(100% - 70px)}}

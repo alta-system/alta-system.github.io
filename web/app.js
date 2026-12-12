@@ -50,8 +50,10 @@ function viewMatch(f){if(region==='all')return true;if(region==='range')return A
 const countryName=c=>catalog.find(x=>x.code===c)?.name||c;
 const map=typeof L!=='undefined'?L.map('map',{worldCopyJump:false,zoomControl:false,preferCanvas:true}).setView([28,125],3):null;
 let group=null;
-if(map&&savedView)map.setView(savedView.center,savedView.zoom,{animate:false});
+if(map&&savedView&&!AltaMonitor.regions[region])map.setView(savedView.center,savedView.zoom,{animate:false});
 if(map){L.control.zoom({position:'bottomright'}).addTo(map);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);group=L.featureGroup().addTo(map);}
+function fitRegionView(key=region,animate=false){if(!map)return;const target=AltaMonitor.regions[key];if(!target)return false;const [south,west,north,east]=target.box;map.fitBounds([[south,west],[north,east]],{padding:[42,42],maxZoom:target.view[2],animate});return true;}
+if(AltaMonitor.regions[region])fitRegionView(region,false);
 
 function cursorCoordinateText(ll){
  const lat=`${Math.abs(ll.lat).toFixed(5)}°${ll.lat<0?'S':'N'}`;
@@ -193,7 +195,7 @@ const approximate=scopeFeatures.filter(f=>f.properties.accuracy==='qline-envelop
 const periodCount=k=>scopeFeatures.filter(f=>AltaView.startPeriod(f.properties,clock())===k).length;
 const activeNotShown=scopeFeatures.filter(f=>AltaUI.activity(f.properties,clock())==='active').length;
 $('#visibility-summary').textContent=`この地域の警報 ${scopeFeatures.length}件のうち、選択条件に合う ${visible.length}件を表示。開始から3か月〜1年未満 ${periodCount('months')}件／1年以上 ${periodCount('year')}件。開始日時不明：空域 ${periodCount('unknown-notam')}件・海域 ${periodCount('unknown-marine')}件。開始前 ${future}件／実施中（初期非表示）${activeNotShown}件／概略円 ${approximate}件。位置を描けない警報 ${missing.length}件は下の一覧で確認できます。`;
-pruneSelection();updateReportUI();saveView();renderedTimeState=timeStateKey();if(fit){if(AltaMonitor.regions[region]){const [lat,lon,z]=AltaMonitor.regions[region].view;map?.setView([lat,lon],z,{animate:true});}else if(region==='range'){if(rangeBox)map?.fitBounds([[rangeBox[0],rangeBox[1]],[rangeBox[2],rangeBox[3]]],{padding:[20,20],animate:false});}else fitVisible();}}
+pruneSelection();updateReportUI();saveView();renderedTimeState=timeStateKey();if(fit){if(AltaMonitor.regions[region])fitRegionView(region,false);else if(region==='range'){if(rangeBox)map?.fitBounds([[rangeBox[0],rangeBox[1]],[rangeBox[2],rangeBox[3]]],{padding:[20,20],animate:false});}else fitVisible();}}
 async function json(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
 async function refresh(first=false){
  if(archiveAt)return 'success';
@@ -229,7 +231,7 @@ async function refresh(first=false){
  }catch{$('#notice').textContent='警報一覧を読み込めませんでした。前回の表示を残しています。';throw Error('JSON synchronization failed');}
  finally{loading=false;$('#refresh').disabled=false;releaseBusy();}
 }
-$('#tabs').onclick=e=>{const b=e.target.closest('[data-region]');if(!b)return;rangeDrawing=false;rangeStart=null;region=b.dataset.region;if(region==='range'){rangeCollapsed=false;if(!rangeBox)useCurrentRange();}else if(AltaMonitor.regions[region]){const [lat,lon,zoom]=AltaMonitor.regions[region].view;map?.setView([lat,lon],zoom,{animate:false});}updateChoices();syncURL();if(index)refresher.manual();};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-region]');if(!b)return;rangeDrawing=false;rangeStart=null;region=b.dataset.region;if(region==='range'){rangeCollapsed=false;if(!rangeBox)useCurrentRange();}else if(AltaMonitor.regions[region])fitRegionView(region,false);updateChoices();syncURL();if(index)refresher.manual();};
 $('#countries-clear').onclick=()=>{region='custom';selectedCountries.clear();syncURL();updateChoices();render(true);};
 $('#map-style').onchange=()=>{const value=$('#map-style').value;$('#map').dataset.style=value;try{localStorage.setItem('alta-map-style',value);}catch{}};
 try{const saved=localStorage.getItem('alta-map-style');if(['standard','light','dark'].includes(saved))$('#map-style').value=saved;}catch{}

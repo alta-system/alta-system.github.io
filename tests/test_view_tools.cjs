@@ -6,7 +6,9 @@ const state={version:1,center:[35,140],zoom:7,url:'/?region=range&box=1',query:'
 assert.deepEqual(V.migratedControls({...state,version:3,controls:{other:true,birds:true,airport:true,weather:true,'layer-active':true,'layer-official':true,'data-category':'x'}}),{});
 assert.deepEqual(V.migratedControls({...state,version:6,controls:{other:true,'layer-notam':false,'period-future':false,search:'stale'}}),{});
 assert.deepEqual(V.migratedControls({...state,version:6,controls:{other:false,'layer-notam':true,'period-future':true}}),{});
-assert.deepEqual(V.migratedControls({...state,version:7,controls:{other:false,'layer-notam':true,'period-future':true}}),{});assert.deepEqual(V.migratedControls({...state,version:8,controls:{other:false,'layer-notam':true,'period-future':true}}),{});\nassert.deepEqual(V.migratedControls({...state,version:9,controls:{other:false,'layer-notam':true,'period-future':true}}),{other:false,'layer-notam':true,'period-future':true});\nassert.equal(V.readState({getItem:()=>JSON.stringify({...state,version:9})}).version,9);
+assert.deepEqual(V.migratedControls({...state,version:7,controls:{other:false,'layer-notam':true,'period-future':true}}),{});assert.deepEqual(V.migratedControls({...state,version:8,controls:{other:false,'layer-notam':true,'period-future':true}}),{});
+assert.deepEqual(V.migratedControls({...state,version:9,controls:{other:false,'layer-notam':true,'period-future':true}}),{other:false,'layer-notam':true,'period-future':true});
+assert.equal(V.readState({getItem:()=>JSON.stringify({...state,version:9})}).version,9);
 assert.deepEqual(V.migratedControls(null),{});
 assert.equal(V.validGeometry({type:'Point',coordinates:[140,35]}),true);
 assert.equal(V.validGeometry({type:'MultiPolygon',coordinates:[[[[140,35],[141,35],[141,36],[140,35]]]]}),true);

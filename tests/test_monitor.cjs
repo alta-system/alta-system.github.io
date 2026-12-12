@@ -22,3 +22,9 @@ const merged=m.mergeFeed({features:[{id:'a'},{id:'b',version:1}],unplotted:[{id:
 assert.deepEqual(merged.features,[{id:'a'},{id:'b',version:2},{id:'c'}]);
 assert.deepEqual(merged.unplotted,[{id:'u',version:2},{id:'v'}]);
 console.log('monitor: region-first feed scope, cached-feed merge, and duplicate prevention passed');
+
+const eastAsia={type:'Feature',geometry:{type:'Point',coordinates:[120,30]},properties:{radius_m:900000}};
+const europeRadius={type:'Feature',geometry:{type:'Point',coordinates:[10,45]},properties:{radius_m:5000000}};
+assert.equal(m.centerInBox(eastAsia,[ -12,25,82,180 ]),true);
+assert.equal(m.centerInBox(europeRadius,[ -12,25,82,180 ]),false,'a European alert radius must not leak into the Asia region');
+assert.equal(m.centerInBox({geometry:null,properties:{additionalCircles:[{center:[140,35]}]}},[-12,25,82,180]),true);

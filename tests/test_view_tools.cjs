@@ -17,7 +17,8 @@ const links=[{},{}];const context={sessionStorage:{getItem:()=>JSON.stringify(st
 console.log('Activity categories, raw text preservation, session view and safe help return passed');
 const app=fs.readFileSync('web/app.js','utf8');
 const renderStart=app.indexOf('function renderNow('),renderEnd=app.indexOf('\nasync function json',renderStart),renderBody=app.slice(renderStart,renderEnd);
-assert.match(renderBody,/const anchor=map\\?longitudeCenter\\(visible\\):0;[\\s\\S]*draw\\(f,anchor\\)/,'renderNow must compute its longitude anchor before drawing alert features');
+const anchorDeclaration=renderBody.indexOf('const anchor=map?longitudeCenter(visible):0;'),drawCall=renderBody.indexOf('draw(f,anchor)');
+assert(anchorDeclaration>=0&&drawCall>anchorDeclaration,'renderNow must compute its longitude anchor before drawing alert features');
 const start=app.indexOf('let previewId=null;'),end=app.indexOf('function draw(f,anchor)',start);
 const features=[{id:'a',properties:{text:'MISSILE FIRING',layer:'NOTAM'}},{id:'b',properties:{text:'RESTRICTED AREA',layer:'NAVWARN'}}];const painted=new Map(features.map(f=>[f.id,{setStyle(s){this.style=s},bringToFront(){this.front=true}}]));
 const cx={AltaView:V,AltaUI:require('../web/monitor-ui.js'),clock:()=>Date.now(),map:null,selectedAlerts:new Set(),activeId:null,baseColor:f=>f.properties.layer==='NAVWARN'?'orange':'red',visible:features,layers:painted};vm.createContext(cx);vm.runInContext(app.slice(start,end),cx);cx.previewFeature(features[0]);assert.equal(painted.get('a').style.color,'#f5f2e8');cx.previewFeature(features[1]);assert.equal(painted.get('a').style.color,'red');assert.equal(painted.get('a').style.weight,2);cx.clearPreview();assert.equal(painted.get('b').style.color,'orange');assert.equal(painted.get('b').style.weight,2);

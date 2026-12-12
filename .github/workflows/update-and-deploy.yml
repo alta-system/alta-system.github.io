@@ -9,8 +9,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: airspace-pages
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  group: ${{ github.event_name == 'push' && 'airspace-pages-publish' || 'airspace-pages' }}
+  cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest

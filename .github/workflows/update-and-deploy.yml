@@ -144,4 +144,5 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy cloudflare-dist --project-name=alta-system --branch=main
       - name: Report source health after publication
+        if: github.event_name != 'push'
         run: python scripts/report_source_health.py

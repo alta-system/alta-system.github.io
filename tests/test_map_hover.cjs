@@ -3,9 +3,9 @@ const source=fs.readFileSync('web/app.js','utf8');
 const line=source.split('\n').find(s=>s.startsWith('function draw(f,anchor)'));
 const rendered=[],hover={hidden:true,children:[],style:{},replaceChildren(...x){this.children=x},append(x){this.children.push(x)},offsetWidth:160,offsetHeight:60};
 const elements={'#hover-detail':hover,'#alt-labels':{checked:true},'#map':{getBoundingClientRect:()=>({left:0,top:0,width:500,height:300})}};
-const layer=()=>({handlers:{},bindTooltip(){throw Error('Per-layer tooltip must not be created')},on(name,fn){this.handlers[name]=fn;return this}});
+const layer=()=>({handlers:{},options:{radius:6,fill:true},bindTooltip(){throw Error('Per-layer tooltip must not be created')},on(name,fn){this.handlers[name]=fn;return this}});
 const context={displayAltitude:p=>require('../web/view-tools.js').altitudeText(p,'ft'),$:s=>elements[s],node:(tag,text)=>({tag,text}),shiftedGeometry:g=>g,selectedAlerts:new Set(),baseColor:()=> '#ef4444',
- L:{circle:layer,circleMarker:layer,geoJSON:layer},group:{addLayer:l=>rendered.push(l)},layers:new Map(),showDetail(){},pdfMode:false,toggleAlert(){},alertStyle:()=>({}),previewFeature(){},clearPreview(){}};
+ L:{circle:layer,circleMarker:layer,featureGroup:children=>({...layer(),children}),geoJSON:layer},group:{addLayer:l=>rendered.push(l)},layers:new Map(),showDetail(){},pdfMode:false,toggleAlert(){},alertStyle:()=>({}),previewFeature(){},clearPreview(){}};
 vm.createContext(context);
 const start=source.indexOf('function hideHover()'),end=source.indexOf("$('#map').addEventListener",start);
 vm.runInContext(source.slice(start,end)+'\n'+line,context);
@@ -15,6 +15,7 @@ rendered[0].handlers.mouseover({originalEvent:{clientX:25,clientY:25}});
 rendered[1].handlers.mouseover({originalEvent:{clientX:50,clientY:50}});
 assert.equal(hover.children[0].text,'Warning 1');assert.equal(hover.children.length,2);
 rendered[1].handlers.remove();assert.equal(hover.hidden,true);
+assert(rendered[0].children?.some(child=>child.options?.radius===6)||rendered[0].children?.length===2,'point alerts with a reported radius must also draw a filled center marker');
 console.log('Single hover panel regression passed');
 
 

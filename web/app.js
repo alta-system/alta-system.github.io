@@ -51,7 +51,7 @@ const countryName=c=>catalog.find(x=>x.code===c)?.name||c;
 const map=typeof L!=='undefined'?L.map('map',{worldCopyJump:false,zoomControl:false,preferCanvas:true,zoomSnap:0.25,zoomDelta:0.25,minZoom:2.5}).setView([28,125],3):null;
 let group=null;
 if(map&&savedView&&!AltaMonitor.regions[region])map.setView(savedView.center,savedView.zoom,{animate:false});
-if(map){L.control.zoom({position:'bottomright'}).addTo(map);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,noWrap:true,bounds:[[-85.05112878,-180],[85.05112878,180]],attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);group=L.featureGroup().addTo(map);}
+if(map){L.control.zoom({position:'bottomright'}).addTo(map);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);group=L.featureGroup().addTo(map);}
 function fitRegionView(key=region,animate=false){if(!map)return false;const target=AltaMonitor.regions[key];if(!target)return false;const [lat,lon,zoom]=target.view;map.setMinZoom(Math.min(2.5,zoom));map.setView([lat,lon],Math.max(2.5,zoom),{animate:false});return true;}
 if(AltaMonitor.regions[region])fitRegionView(region,false);
 

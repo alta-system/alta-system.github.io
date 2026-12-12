@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.event_name == 'push' && 'airspace-pages-publish' || 'airspace-pages' }}
+  group: ${{ github.event_name == 'push' && 'airspace-pages-fast-publish' || 'airspace-pages' }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   update:
@@ -75,8 +75,10 @@ jobs:
         if: github.event_name != 'push'
         run: python scripts/sync_maritime.py
       - name: Save bounded observation archive
+        if: github.event_name != 'push'
         run: python scripts/archive_snapshots.py
       - name: Commit compact country snapshots
+        if: github.event_name != 'push'
         shell: bash
         run: |
           git config user.name 'github-actions[bot]'

@@ -52,6 +52,67 @@ def parts(g):
         return [p for child in g.get('geometries',[]) for p in parts(child)]
     return [g]
 
+def _circle_key(circle):
+    try:
+        center=circle.get('center') or []
+        radius=float(circle.get('radius_m'))
+        if len(center)!=2 or not all(isinstance(v,(int,float)) for v in center) or not math.isfinite(radius):
+            return None
+        return (round(float(center[0]),7),round(float(center[1]),7),round(radius,2))
+    except (AttributeError,TypeError,ValueError):
+        return None
+
+
+def dedupe_circle_overlays(props, geometry):
+    """Remove exact duplicate circle overlays while preserving distinct circles."""
+    seen=set()
+    if isinstance(geometry,dict) and geometry.get('type')=='Point' and props.get('radius_m'):
+        key=_circle_key({'center':geometry.get('coordinates'),'radius_m':props.get('radius_m')})
+        if key:seen.add(key)
+    circles=[]
+    for circle in props.get('additionalCircles') or []:
+        key=_circle_key(circle)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        circles.append(circle)
+    if circles:props['additionalCircles']=circles
+    else:props.pop('additionalCircles',None)
+
+
+def duplicate_key(item):
+    """Canonical identity for one NOTAM duplicated across multiple location rows."""
+    props=item.get('properties') or {}
+    number=str(props.get('notamNumber') or '').strip().upper()
+    geometry=item.get('geometry')
+    if not number or not geometry:
+        return None
+    body=re.sub(r'\s+',' ',str(props.get('originalText') or props.get('text') or '')).strip().upper()
+    if not body:
+        return None
+    value=[
+        props.get('country'),number,props.get('qcode'),
+        props.get('validFrom'),props.get('validTo'),props.get('schedule'),
+        geometry,props.get('radius_m'),props.get('additionalCircles') or [],body
+    ]
+    raw=json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))
+    return hashlib.sha256(raw.encode('utf-8')).hexdigest()
+
+
+def merge_duplicate_metadata(kept, duplicate):
+    """Preserve location references from collapsed duplicate provider rows."""
+    target=kept['properties'];source=duplicate['properties']
+    for field in ('sourceLocationCodes','duplicateSourceIds'):
+        values=set(target.get(field) or [])
+        values.update(source.get(field) or [])
+        values.add(str(source.get('id') or duplicate.get('id') or ''))
+        values.discard('')
+        if values:target[field]=sorted(values)
+    refs={(x.get('code'),x.get('kind'),x.get('context')):x
+          for x in [*(target.get('airportReferences') or []),*(source.get('airportReferences') or [])]}
+    if refs:target['airportReferences']=list(refs.values())
+
+
 def candidate(feature,refs,now):
     core=feature['properties']['coreNOTAMData'];n=core['notam']
     translations=core.get('notamTranslation') or []
@@ -67,7 +128,7 @@ def candidate(feature,refs,now):
     country,basis=country_for(n,refs)
     identifier=text(n.get('id'))
     if not identifier:raise SafeFailure('missing_notam_id')
-    record={'id':identifier,'name':text(n.get('number') or identifier)+' / '+text(n.get('icaoLocation') or n.get('location')),
+    record={'id':identifier,'notamNumber':text(n.get('number') or ''),'name':text(n.get('number') or identifier)+' / '+text(n.get('icaoLocation') or n.get('location')),
         'type':kind,'qcode':q,'qline':qline,'text':original+ ('\n\n'+translated if translated else ''),
         'notamType':n.get('type'),'validFrom':n.get('effectiveStart'),'validTo':n.get('effectiveEnd'),
         'lower':n.get('lowerLimit') or n.get('minimumFl'),'upper':n.get('upperLimit') or n.get('maximumFl'),'schedule':n.get('schedule')}
@@ -132,7 +193,17 @@ def candidate(feature,refs,now):
         elif not result and [airport['lon'],airport['lat']] not in points:
             points.append([airport['lon'],airport['lat']])
             props['geometryNote']='NOTAMの空港コードから参照地点を追加。危険区域の境界・半径を示すものではありません。'
-    props.update(layer='NOTAM',criticalReasons=critical,altitude=altitude(original+'\n'+translated,record['lower'],record['upper'],qline))
+    military_evidence={'missile/rocket','live-fire/weapons','military-exercise','ICAO-WM'}
+    weak_military={'military-word-candidate','military-feed-candidate'}
+    assessment='confirmed' if military_evidence.intersection(critical) else 'candidate' if weak_military.intersection(critical) else 'not-indicated'
+    location_codes=set()
+    for source_text in (original,translated):
+        for match in re.finditer(r'(?im)^\s*A\)\s*([A-Z0-9 ]+?)(?=\s+[BCDEFG]\)|$)',source_text):
+            location_codes.update(re.findall(r'\b[A-Z]{4}\b',match.group(1)))
+    location_codes.update(x for x in (text(n.get('icaoLocation')).strip().upper(),text(n.get('location')).strip().upper()) if re.fullmatch(r'[A-Z]{4}',x))
+    props.update(layer='NOTAM',criticalReasons=critical,militaryAssessment=assessment,
+        notamNumber=text(n.get('number') or ''),sourceLocationCodes=sorted(location_codes),
+        altitude=altitude(original+'\n'+translated,record['lower'],record['upper'],qline))
     props.update(environment='production',countryBasis=basis,matches=reasons,
         location=text(n.get('location')),icaoLocation=text(n.get('icaoLocation')),classification=text(n.get('classification')),
         issued=text(n.get('issued')),lastUpdated=text(n.get('lastUpdated')),originalText=original,
@@ -147,6 +218,7 @@ def candidate(feature,refs,now):
     if invalid:props['geometryWarning']='未対応または不正な形状を含む。描画した位置・概略円は完全な境界ではありません。'
     if timing_error:props['timeStatus']='invalid-time';props['timeWarning']='時刻の一部を解釈できません。原文を確認してください。'
     if not result:result={'type':'Feature','id':country+':'+identifier,'geometry':None,'properties':props}
+    dedupe_circle_overlays(props,result.get('geometry'))
     return result,'candidate'
 
 def build(payload,refs,now):
@@ -155,15 +227,22 @@ def build(payload,refs,now):
     data=payload.get('data')
     if not isinstance(data,dict) or not isinstance(data.get('geojson'),list):raise SafeFailure('geojson_schema')
     if data.get('url'):raise SafeFailure('unexpected_pagination_or_content_url')
-    groups=defaultdict(list);seen=set();stats={'received':len(data['geojson']),'riskCandidates':0,'retained':0,'excludedInactive':0,'plotted':0,'unplotted':0,'referencePoints':0,'approximateCircles':0}
+    groups=defaultdict(list);seen_ids=set();seen_duplicates={};stats={'received':len(data['geojson']),'riskCandidates':0,'retained':0,'excludedInactive':0,'duplicatesCollapsed':0,'plotted':0,'unplotted':0,'referencePoints':0,'approximateCircles':0}
     for f in data['geojson']:
         if not isinstance(f,dict) or not isinstance(f.get('properties'),dict) or not isinstance(f['properties'].get('coreNOTAMData'),dict) or not isinstance(f['properties']['coreNOTAMData'].get('notam'),dict):raise SafeFailure('notam_schema')
         item,status=candidate(f,refs,now)
         if status=='nonrisk':continue
         stats['riskCandidates']+=1
         if status=='inactive':stats['excludedInactive']+=1;continue
-        if item['id'] in seen:continue
-        seen.add(item['id']);groups[item['properties']['country']].append(item);stats['retained']+=1
+        if item['id'] in seen_ids:continue
+        seen_ids.add(item['id'])
+        signature=duplicate_key(item)
+        if signature and signature in seen_duplicates:
+            merge_duplicate_metadata(seen_duplicates[signature],item)
+            stats['duplicatesCollapsed']+=1
+            continue
+        if signature:seen_duplicates[signature]=item
+        groups[item['properties']['country']].append(item);stats['retained']+=1
         stats['plotted' if item['geometry'] else 'unplotted']+=1
         stats['referencePoints']+=int(item['properties'].get('accuracy')=='reference-point')
         stats['approximateCircles']+=int(item['properties'].get('accuracy')=='qline-envelope')

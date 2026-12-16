@@ -103,15 +103,15 @@ def sync(state_path,output):
         props['militaryAssessment']='confirmed' if evidence.intersection(reasons) else 'candidate' if weak.intersection(reasons) else 'not-indicated'
         if not props.get('notamNumber'):
             name=str(props.get('name') or '')
-            m=re.match(r'^([A-Z]?\\d{3,5}/\\d{2})\\s*/',name.upper())
+            m=re.match(r'^([A-Z]?\d{3,5}/\d{2})\s*/',name.upper())
             props['notamNumber']=m.group(1) if m else str(props.get('id') or f.get('id') or '')
         codes=set(props.get('sourceLocationCodes') or [])
         for value in (props.get('icaoLocation'),props.get('location')):
             value=str(value or '').strip().upper()
             if re.fullmatch(r'[A-Z]{4}',value):codes.add(value)
         for body in (props.get('originalText') or '',props.get('text') or ''):
-            for match in re.finditer(r'(?im)^\\s*A\\)\\s*([A-Z0-9 ]+?)(?=\\s+[BCDEFG]\\)|$)',body):
-                codes.update(re.findall(r'\\b[A-Z]{4}\\b',match.group(1)))
+            for match in re.finditer(r'(?im)^\s*A\)\s*([A-Z0-9 ]+?)(?=\s+[BCDEFG]\)|$)',body):
+                codes.update(re.findall(r'\b[A-Z]{4}\b',match.group(1)))
         if codes:props['sourceLocationCodes']=sorted(codes)
         dedupe_circle_overlays(props,f.get('geometry'))
         if props.get('accuracy') not in ('reference-point','qline-envelope','text-circle','text-boundary','text-arc-boundary','text-trace',None):continue

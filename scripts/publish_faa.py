@@ -3,7 +3,7 @@
 Full filtered snapshot replaces prior data only after schema validation. Two HTTP
 requests per fetch; no automatic retry. Never falls back to staging data.
 """
-import argparse, base64, gzip, hashlib, json, re
+import argparse, base64, gzip, hashlib, json, math, re
 from collections import defaultdict
 from notam_text import extract, airport_reference
 from hazard_rules import classify_notam, altitude

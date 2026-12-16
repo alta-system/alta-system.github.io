@@ -115,7 +115,11 @@ def classify_notam(text, qcode='', classification=''):
     # identifies a warning/restriction and remains a general candidate.
     q = q.replace(' ', '')
     if re.fullmatch(r'QWM[A-Z]{2}', q):
-        reasons.append('ICAO-WM')
+        # QWM is a strong weapon-activity subject, but legacy FAA Q-codes can
+        # coexist with airport maintenance records. Do not label those as firing.
+        nonmilitary_context = re.search(r'\b(?:RWY|TWY|LIGHT|ILS|VOR|VOLCANIC|WEATHER|THUNDERSTORM|RUNWAY|TAXIWAY)\b', body)
+        if not nonmilitary_context:
+            reasons.append('ICAO-WM')
     elif re.fullmatch(r'Q(?:W[MEX]|R[DPR])[A-Z]{2}', q):
         if not re.search(r'\b(?:RWY|TWY|ILS|VOR|VOLCANIC|WEATHER|THUNDERSTORM)\b', body):
             reasons.append('warning-or-restricted-qcode-candidate')

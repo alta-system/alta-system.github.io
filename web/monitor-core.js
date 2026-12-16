@@ -1,5 +1,6 @@
 /* Pure helpers shared by rendering and regression tests. */
 (function(root){
+const polygonClip=typeof module!=='undefined'?require('./vendor/polygon-clipping-0.15.7.js'):root.polygonClipping;
 const regions={Asia:{name:'アジア',view:[32,110,3],box:[-12,25,82,180]},MiddleEast:{name:'中東',view:[28,45,4],box:[12,25,43,64]},NorthAmerica:{name:'北米',view:[38,-105,3],box:[5,-180,85,-30]},Europe:{name:'ヨーロッパ',view:[51,17,4],box:[34,-25,72,65]},Oceania:{name:'オセアニア',view:[-23,145,3],box:[-55,110,10,240]},Africa:{name:'アフリカ',view:[2,20,3],box:[-36,-20,38,55]},SouthAmerica:{name:'南米',view:[-20,-62,3],box:[-60,-90,14,-30]}};
 const south=new Set('AR BO BR CL CO EC FK GF GY PY PE SR UY VE'.split(' '));
 const middleEast=new Set('AE BH CY EG IL IQ IR JO KW LB OM PS QA SA SY TR YE'.split(' '));
@@ -38,10 +39,41 @@ function pointInBox(point,box){
  const [south,west,north,east]=box,lon=unwrapLongitude(point[0],west,east);
  return point[1]>=south&&point[1]<=north&&lon>=west&&lon<=east;
 }
-function polygonCentre(poly,box){
- const ring=poly?.[0]||[];if(!ring.length)return null;
- const [south,west,north,east]=box,unwrapped=ring.map(p=>unwrapLongitude(p[0],west,east));
- return [unwrapped.reduce((a,b)=>a+b,0)/unwrapped.length,ring.reduce((a,p)=>a+p[1],0)/ring.length];
+function unwrapRingToRegion(ring,west,east,reference=null){
+ if(!Array.isArray(ring)||ring.length<4)return null;
+ const out=[];let previous=reference==null?unwrapLongitude(ring[0][0],west,east):unwrapLongitude(ring[0][0],reference-180,reference+180);
+ for(const point of ring){
+  if(!Array.isArray(point)||point.length<2||!point.every(Number.isFinite))return null;
+  let lon=point[0]+360*Math.round((previous-point[0])/360);
+  out.push([lon,point[1]]);previous=lon;
+ }
+ if(out[0][0]!==out[out.length-1][0]||out[0][1]!==out[out.length-1][1])out.push([...out[0]]);
+ return out;
+}
+function clipPolygonToRegion(poly,box){
+ if(!Array.isArray(poly)||!poly.length||!polygonClip?.intersection)return [];
+ const [south,west,north,east]=box;
+ const outer=unwrapRingToRegion(poly[0],west,east);
+ if(!outer)return [];
+ const anchor=outer[0][0];
+ const rings=[outer,...poly.slice(1).map(r=>unwrapRingToRegion(r,west,east,anchor))];
+ if(rings.some(r=>!r))return [];
+ const rectangle=[[[west,south],[east,south],[east,north],[west,north],[west,south]]];
+ try{return polygonClip.intersection(rings,rectangle)||[];}catch{return [];}
+}
+function clipGeometryToRegion(geometry,box){
+ if(!geometry)return null;
+ if(geometry.type==='Polygon'){
+  const pieces=clipPolygonToRegion(geometry.coordinates,box);
+  if(!pieces.length)return null;
+  return pieces.length===1?{type:'Polygon',coordinates:pieces[0]}:{type:'MultiPolygon',coordinates:pieces};
+ }
+ if(geometry.type==='MultiPolygon'){
+  const pieces=(geometry.coordinates||[]).flatMap(poly=>clipPolygonToRegion(poly,box));
+  if(!pieces.length)return null;
+  return pieces.length===1?{type:'Polygon',coordinates:pieces[0]}:{type:'MultiPolygon',coordinates:pieces};
+ }
+ return null;
 }
 function shiftPoint(point,box){return [unwrapLongitude(point[0],box[1],box[3]),point[1]];}
 function clipFeatureToBox(feature,box){
@@ -58,13 +90,8 @@ function clipFeatureToBox(feature,box){
  }else if(geometry?.type==='MultiPoint'){
   const coordinates=(geometry.coordinates||[]).filter(p=>pointInBox(p,box)).map(p=>shiftPoint(p,box));
   if(coordinates.length)nextGeometry={type:'MultiPoint',coordinates};
- }else if(geometry?.type==='Polygon'){
-  const centre=polygonCentre(geometry.coordinates,box);
-  if(centre&&pointInBox(centre,box))nextGeometry={type:'Polygon',coordinates:geometry.coordinates.map(r=>r.map(p=>shiftPoint(p,box)))};
- }else if(geometry?.type==='MultiPolygon'){
-  const polygons=(geometry.coordinates||[]).filter(poly=>{const c=polygonCentre(poly,box);return c&&pointInBox(c,box);})
-   .map(poly=>poly.map(r=>r.map(p=>shiftPoint(p,box))));
-  if(polygons.length)nextGeometry={type:'MultiPolygon',coordinates:polygons};
+ }else if(geometry?.type==='Polygon'||geometry?.type==='MultiPolygon'){
+  nextGeometry=clipGeometryToRegion(geometry,box);
  }
  const circles=(props.additionalCircles||[]).filter(c=>pointInBox(c.center,box)).map(c=>({...c,center:shiftPoint(c.center,box)}));
  if(circles.length)nextProps.additionalCircles=circles;else delete nextProps.additionalCircles;

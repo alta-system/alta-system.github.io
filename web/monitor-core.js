@@ -48,6 +48,10 @@ function clipFeatureToBox(feature,box){
  if(!feature||!Array.isArray(box)||box.length!==4)return null;
  const geometry=feature.geometry,props=feature.properties||{},nextProps={...props};
  let nextGeometry=null;
+ if(!geometry&&Array.isArray(props.referencePoints)){
+  const refs=props.referencePoints.filter(p=>pointInBox(p,box)).map(p=>shiftPoint(p,box));
+  if(refs.length)nextGeometry=refs.length===1?{type:'Point',coordinates:refs[0]}:{type:'MultiPoint',coordinates:refs};
+ }
  if(geometry?.type==='Point'){
   if(!pointInBox(geometry.coordinates,box))return null;
   nextGeometry={type:'Point',coordinates:shiftPoint(geometry.coordinates,box)};

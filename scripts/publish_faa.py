@@ -100,14 +100,17 @@ def duplicate_key(item):
 
 
 def merge_duplicate_metadata(kept, duplicate):
-    """Preserve location references from collapsed duplicate provider rows."""
+    """Preserve source locations and both provider IDs after collapsing duplicate rows."""
     target=kept['properties'];source=duplicate['properties']
-    for field in ('sourceLocationCodes','duplicateSourceIds'):
-        values=set(target.get(field) or [])
-        values.update(source.get(field) or [])
-        values.add(str(source.get('id') or duplicate.get('id') or ''))
-        values.discard('')
-        if values:target[field]=sorted(values)
+    locations=set(target.get('sourceLocationCodes') or [])
+    locations.update(source.get('sourceLocationCodes') or [])
+    if locations:target['sourceLocationCodes']=sorted(locations)
+    identifiers=set(target.get('duplicateSourceIds') or [])
+    identifiers.add(str(target.get('id') or kept.get('id') or ''))
+    identifiers.update(source.get('duplicateSourceIds') or [])
+    identifiers.add(str(source.get('id') or duplicate.get('id') or ''))
+    identifiers.discard('')
+    target['duplicateSourceIds']=sorted(identifiers)
     refs={(x.get('code'),x.get('kind'),x.get('context')):x
           for x in [*(target.get('airportReferences') or []),*(source.get('airportReferences') or [])]}
     if refs:target['airportReferences']=list(refs.values())

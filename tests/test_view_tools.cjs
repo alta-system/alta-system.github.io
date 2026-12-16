@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),V=require('../web/view-tools.js');
-for(const [text,expected]of [['MILITARY EXERCISE WITHIN AREA','exercise'],['ROCKET LAUNCHING','missile'],['LIVE FIRING','firing'],['BIRDTAM BIRD ACTIVITY','birds'],['MILITARY AIRPORT RWY CLOSED DUE WIP','airport'],['RWY LIGHTING U/S','airport'],['UAS ACTIVITY','general'],['MILITARY UAV ACTIVITY','candidate'],['MILITARY OPERATIONS','candidate'],['TERRORISM WARNING','security'],['GNSS INTERFERENCE','security'],['RESTRICTED AREA ACTIVATED','other']])assert.equal(V.category({text}),expected,text);
+for(const [text,expected]of [['MILITARY EXERCISE WITHIN AREA','exercise'],['ROCKET LAUNCHING','missile'],['LIVE FIRING','firing'],['BIRDTAM BIRD ACTIVITY','birds'],['MILITARY AIRPORT RWY CLOSED DUE WIP','airport'],['RWY LIGHTING U/S','airport'],['UAS ACTIVITY','general'],['MILITARY UAV ACTIVITY','candidate'],['MILITARY OPERATIONS','candidate'],['TERRORISM WARNING','security'],['GNSS INTERFERENCE','security'],['RESTRICTED AREA ACTIVATED','general']])assert.equal(V.category({text}),expected,text);
 assert.equal(V.emphasized({text:'MILITARY AIRPORT RWY CLOSED'}),false);
 assert.equal(V.emphasized({text:'MISSILE FIRING'}),true);
 assert.equal(V.category({text:'SPECIAL RESTRICTED AREA. FLIGHTS FOR MILITARY, CUSTOMS AND POLICE SERVICES'}),'general');

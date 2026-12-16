@@ -4,7 +4,7 @@ import re
 PATTERNS = [
  ('missile/rocket',r'\b(?:MISSILE(?:S)?|ROCKET(?:S)?|SPACE\s+(?:LAUNCH|DEBRIS)|RE[ -]?ENTRY)\b'),
  ('live-fire/weapons',r'\b(?:LIVE[ -]FIR(?:E|ING)|GUNFIRE|GUNNERY|FRNG|FIRING|WEAPONS?\s+(?:EXERCISE|TRAINING|TEST)|BOMBING)\b'),
- ('military-exercise',r'\b(?:MILITARY|NAVAL|ARMED FORCES|DEFEN[CS]E)\b.{0,70}\b(?:EXERCISE|EXER|TRAINING|OPERATIONS?|ACTIVITY)\b'),
+ ('military-exercise',r'\b(?:MILITARY|NAVAL|ARMED FORCES|DEFEN[CS]E)\s+(?:EXERCISE|EXER|TRAINING)\b|\b(?:EXERCISE|EXER|TRAINING)\s+(?:BY|OF)\s+(?:MILITARY|NAVAL|ARMED FORCES|DEFEN[CS]E)\b'),
  ('security-incident',r'\b(?:PIRACY|PIRATES|ARMED ATTACK|SECURITY INCIDENT|UNEXPLODED ORDNANCE|SEA MINES|DRIFTING MINES|CONFIRMED MINE|GPS JAMMING|GNSS (?:SIGNAL )?INTERFERENCE)\b'),
  ('cn-critical',r'军事训练|军事演习|实弹射击|导弹|火箭发射|军事实弹'),
  ('security-restriction',r'\b(?:TERRORIS[MT]|ANTI[ -]?TERROR|NATIONAL SECURITY|SECURITY THREAT|HOSTILITIES|ARMED CONFLICT|MILITARY CONFLICT)\b'),
@@ -53,8 +53,11 @@ def altitude(text,lower=None,upper=None,qline=''):
 
 
 def classify_notam(text, qcode='', classification=''):
-    """Broad candidate selection for NOTAM; maritime remains strictly filtered.
-    A candidate label indicates possible military relevance, not confirmation.
+    """Conservative, explainable NOTAM candidate rules.
+
+    Confirmed activity phrases are separated from generic references to military
+    flights, restricted airspace, and FAA source classification. The latter are
+    metadata/candidates, not proof of a military operation.
     """
     body = re.sub(r'\s+', ' ', str(text)).upper()
     q = str(qcode or '').upper().strip()
@@ -63,18 +66,47 @@ def classify_notam(text, qcode='', classification=''):
         return []
     if re.search(r'\b(?:FIRING|EXERCISE|MILITARY ACTIVITY)\s+(?:IS\s+)?(?:CANCELLED|CANCELED|COMPLETED)\b', body):
         return []
+
     reasons = classify(body, q)
+
+    # Restricted / danger / prohibited areas are relevant airspace restrictions,
+    # but their existence alone does not establish military activity.
+    restriction = re.compile(
+        r'\b(?:DANGER AREA|RESTRICTED AREA|PROHIBITED AREA|'
+        r'TEMPORARY RESERVED AIRSPACE|TEMPORARY SEGREGATED AREA)\b'
+    )
+    for match in restriction.finditer(body):
+        before = body[max(0, match.start() - 18):match.start()]
+        if not re.search(r'\b(?:NO|NOT|WITHOUT|CANCELLED|CANCELED)\s+$', before):
+            reasons.append('restricted-area-candidate')
+            break
+
+    # Only an actor tied closely to an operational action creates a military
+    # activity candidate. A standalone word such as MILITARY in an exemption,
+    # airport name, or operating instruction does not.
+    actor = r'(?:MILITARY|NAVAL|ARMED FORCES|DEFEN[CS]E FORCES|(?:ROYAL )?NAVY|ARMY|AIR FORCE|SELF[ -]DEFEN[CS]E FORCE)'
+    action = r'(?:EXERCISE|EXER|TRAINING|FIRING|GUNNERY|DEPLOYMENT|PATROL|MANOEUVRES?|MANEUVERS?|AIR REFUELL?ING)'
+    positive_activity = re.compile(
+        r'\b' + actor + r'\b.{0,42}\b' + action + r'\b|'
+        r'\b' + action + r'\b.{0,42}\b' + actor + r'\b'
+    )
+    if positive_activity.search(body) and not re.search(
+        r'\b(?:CANCELLED|CANCELED|COMPLETED|NOT CONDUCTED|NO FIRING)\b', body
+    ):
+        reasons.append('military-word-candidate')
+
+    # FAA classification is useful provenance but can be broad or inherited.
+    # Keep it as a low-confidence candidate so the UI can hide it by default.
     if str(classification).upper() in ('MIL', 'MILITARY', 'LMIL', 'LOCAL_MILITARY'):
         reasons.append('military-feed-candidate')
-    for label, pattern in [
-        ('military-word-candidate', r'\b(?:MILITARY|MIL|NAVAL|NAVY|ARMY|AIR FORCE|USAF|USN|USMC|DEFEN[CS]E|COMBAT|TACTICAL|EXERCISE|EXER|AIR REFUELL?ING|UAS|UAV|DRONE|JAMMING|SPOOFING)\b|軍事|自衛隊|演習|軍用'),
-        ('restricted-area-candidate', r'\b(?:DANGER AREA|RESTRICTED AREA|PROHIBITED AREA|TEMPORARY RESERVED AIRSPACE|TEMPORARY SEGREGATED AREA)\b')
-    ]:
-        for match in re.finditer(pattern, body):
-            if not re.search(r'\b(?:NO|NOT|WITHOUT)\s+$', body[max(0, match.start()-12):match.start()]):
-                reasons.append(label)
-                break
-    # Warning activity / restricted, danger and prohibited airspace are candidates.
-    if re.fullmatch(r'Q(?:W[MEX]|R[DPR])[A-Z]{2}', q.replace(' ', '')) and not (not reasons and re.search(r'\b(?:RWY|TWY|ILS|VOR|VOLCANIC|WEATHER|THUNDERSTORM)\b', body)):
-        reasons.append('warning-or-restricted-qcode-candidate')
+
+    # ICAO warning / restriction subjects are not automatically military.
+    # WM is specifically a weapon/missile firing subject; WXX or R?? only
+    # identifies a warning/restriction and remains a general candidate.
+    q = q.replace(' ', '')
+    if re.fullmatch(r'QWM[A-Z]{2}', q):
+        reasons.append('ICAO-WM')
+    elif re.fullmatch(r'Q(?:W[MEX]|R[DPR])[A-Z]{2}', q):
+        if not re.search(r'\b(?:RWY|TWY|ILS|VOR|VOLCANIC|WEATHER|THUNDERSTORM)\b', body):
+            reasons.append('warning-or-restricted-qcode-candidate')
     return sorted(set(reasons))

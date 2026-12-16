@@ -28,3 +28,11 @@ const europeRadius={type:'Feature',geometry:{type:'Point',coordinates:[10,45]},p
 assert.equal(m.centerInBox(eastAsia,[ -12,25,82,180 ]),true);
 assert.equal(m.centerInBox(europeRadius,[ -12,25,82,180 ]),false,'a European alert radius must not leak into the Asia region');
 assert.equal(m.centerInBox({geometry:null,properties:{additionalCircles:[{center:[140,35]}]}},[-12,25,82,180]),true);
+
+const mixed={type:'Feature',id:'IN:mixed',geometry:{type:'MultiPoint',coordinates:[[-122.3103,47.4479],[72.82888888888888,18.91361111111111],[24.9633,60.3184]]},properties:{country:'IN'}};
+const clipped=m.clipFeatureToBox(mixed,m.regions.Asia.box);
+assert.deepEqual(clipped.geometry.coordinates,[[72.82888888888888,18.91361111111111]],'only the Asian coordinate is retained from a mixed-country multipoint');
+assert.equal(m.clipFeatureToBox({type:'Feature',geometry:{type:'Point',coordinates:[-122.31,47.44]},properties:{country:'IN'}},m.regions.Asia.box),null,'a US point in an Asia feed is excluded');
+const oceania=m.clipFeatureToBox({type:'Feature',geometry:{type:'Point',coordinates:[-170,-20]},properties:{}},m.regions.Oceania.box);
+assert.deepEqual(oceania.geometry.coordinates,[190,-20],'Oceania dateline coordinates are unwrapped into the regional map copy');
+assert.equal(m.centerInBox({geometry:null,properties:{referencePoints:[[-122.31,47.44],[139.7,35.6]]}},m.regions.Asia.box),true,'unplotted reference locations are tested against the selected region');

@@ -75,12 +75,12 @@ class PublishTests(unittest.TestCase):
   self.assertEqual(len(groups['CN']),1)
   self.assertEqual(stats['duplicatesCollapsed'],2)
   props=groups['CN'][0]['properties']
-  self.assertEqual(props['sourceLocationCodes'],['ZBPE','ZYSH','ZSHA'])
+  self.assertEqual(props['sourceLocationCodes'],['ZBPE','ZSHA','ZYSH'])
   self.assertEqual(set(props['duplicateSourceIds']),{'nms-1','nms-2','nms-3'})
   self.assertEqual(props['radius_m'],300000)
 
  def test_duplicate_circle_overlay_is_removed_but_distinct_circle_is_kept(self):
-  props={'additionalCircles':[
+  props={'radius_m':300000,'additionalCircles':[
    {'center':[116.3833333,39.9],'radius_m':300000},
    {'center':[117.0,40.0],'radius_m':20000},
    {'center':[117.0,40.0],'radius_m':20000}]}

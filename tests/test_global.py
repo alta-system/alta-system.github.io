@@ -26,6 +26,25 @@ class GlobalTests(unittest.TestCase):
   cancelled=copy.deepcopy(f);cancelled['properties']['coreNOTAMData']['notam']['type']='C'
   self.assertEqual(g.apply(initial,[cancelled],REFS,NOW),{})
   f['properties']['coreNOTAMData']['notam']['text']='RWY LIGHT U/S';self.assertEqual(g.apply(initial,[f],REFS,NOW),{})
+
+ def test_publish_collapses_duplicate_rows_from_scheduled_saved_state(self):
+  refs={**REFS,'icao':{**REFS['icao'],'ZBPE':'CN','ZYSH':'CN','ZSHA':'CN'}}
+  records={}
+  for ident,location in [('nms-1','ZBPE'),('nms-2','ZYSH'),('nms-3','ZSHA')]:
+   f=feature();n=f['properties']['coreNOTAMData']['notam']
+   n.update(id=ident,number='A4484/26',location=location,icaoLocation=location,
+            text='MISSILE FIRING',effectiveStart='2026-10-01T00:00:00Z',
+            effectiveEnd='2026-10-10T00:00:00Z')
+   records.update(g.apply(records,[f],refs,NOW,'INTERNATIONAL'))
+  with tempfile.TemporaryDirectory() as temp,patch('publish_faa.airport_reference',return_value=None),patch.object(g,'utcnow',return_value=NOW.isoformat()):
+   g.publish({'records':records,'lastSuccess':NOW.isoformat(),'baselineSuccess':{},'watermark':None},Path(temp))
+   data=json.loads((Path(temp)/'CN.json').read_text())
+   index=json.loads((Path(temp)/'index.json').read_text())
+  self.assertEqual(len(data['features']),1)
+  self.assertEqual(index['stats']['duplicatesCollapsed'],2)
+  props=data['features'][0]['properties']
+  self.assertEqual(props['sourceLocationCodes'],['ZBPE','ZSHA','ZYSH'])
+  self.assertEqual(set(props['duplicateSourceIds']),{'nms-1','nms-2','nms-3'})
  def test_delta_keeps_unchanged(self):
   initial=g.apply({},[feature()],REFS,NOW,'INTERNATIONAL')
   self.assertEqual(g.apply(initial,[],REFS,NOW),initial)

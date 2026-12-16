@@ -36,3 +36,16 @@ assert.equal(m.clipFeatureToBox({type:'Feature',geometry:{type:'Point',coordinat
 const oceania=m.clipFeatureToBox({type:'Feature',geometry:{type:'Point',coordinates:[-170,-20]},properties:{}},m.regions.Oceania.box);
 assert.deepEqual(oceania.geometry.coordinates,[190,-20],'Oceania dateline coordinates are unwrapped into the regional map copy');
 assert.equal(m.centerInBox({geometry:null,properties:{referencePoints:[[-122.31,47.44],[139.7,35.6]]}},m.regions.Asia.box),true,'unplotted reference locations are tested against the selected region');
+const crossBorder={type:'Feature',geometry:{type:'Polygon',coordinates:[[[20,10],[30,10],[30,20],[20,20],[20,10]]]},properties:{}};
+const clippedPolygon=m.clipFeatureToBox(crossBorder,m.regions.Asia.box);
+assert.equal(clippedPolygon.geometry.type,'Polygon');
+const clippedRing=clippedPolygon.geometry.coordinates[0];
+assert(clippedRing.every(p=>p[0]>=25-1e-8&&p[0]<=180+1e-8&&p[1]>=-12&&p[1]<=82),'polygon edges are cut to the selected region bounds');
+assert.equal(Math.min(...clippedRing.map(p=>p[0])),25,'cross-border polygon is clipped at the western Asia boundary');
+const mixedPolygons={type:'Feature',geometry:{type:'MultiPolygon',coordinates:[
+ [[[ -120,30],[-110,30],[-110,40],[-120,40],[-120,30]]],
+ [[[130,30],[140,30],[140,40],[130,40],[130,30]]]
+]},properties:{}};
+const oneRegion=m.clipFeatureToBox(mixedPolygons,m.regions.Asia.box);
+assert.equal(oneRegion.geometry.type,'Polygon','out-of-region polygon components are removed from a mixed multipolygon');
+

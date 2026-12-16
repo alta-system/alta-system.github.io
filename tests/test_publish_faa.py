@@ -59,6 +59,33 @@ class PublishTests(unittest.TestCase):
     self.assertEqual(m.publish(d),1);self.assertEqual(Path(d,'JP.json').read_text(),'unchanged')
     self.assertEqual(json.loads(Path(d,'index.json').read_text())['lastSuccess'],index['lastSuccess'])
     m.publish(d);self.assertEqual(auth.call_count,1)
+
+ def test_duplicate_multi_location_rows_for_one_notam_are_collapsed(self):
+  records=[]
+  refs={**REFS,'icao':{**REFS['icao'],'ZBPE':'CN','ZYSH':'CN','ZSHA':'CN'}}
+  for ident,location in [('nms-1','ZBPE'),('nms-2','ZYSH'),('nms-3','ZSHA')]:
+   f=feature();n=f['properties']['coreNOTAMData']['notam']
+   n.update(id=ident,number='A4484/26',location=location,icaoLocation=location,
+            text='MISSILE FIRING. WITHIN 300KM RADIUS OF 395410N1162327E.',
+            effectiveStart='2026-10-01T00:00:00Z',effectiveEnd='2026-10-10T00:00:00Z')
+   f['geometry']=None
+   records.append(f)
+  with patch.object(m,'airport_reference',return_value=None):
+   groups,stats=m.build({'status':'Success','data':{'geojson':records}},refs,NOW)
+  self.assertEqual(len(groups['CN']),1)
+  self.assertEqual(stats['duplicatesCollapsed'],2)
+  props=groups['CN'][0]['properties']
+  self.assertEqual(props['sourceLocationCodes'],['ZBPE','ZYSH','ZSHA'])
+  self.assertEqual(set(props['duplicateSourceIds']),{'nms-1','nms-2','nms-3'})
+  self.assertEqual(props['radius_m'],300000)
+
+ def test_duplicate_circle_overlay_is_removed_but_distinct_circle_is_kept(self):
+  props={'additionalCircles':[
+   {'center':[116.3833333,39.9],'radius_m':300000},
+   {'center':[117.0,40.0],'radius_m':20000},
+   {'center':[117.0,40.0],'radius_m':20000}]}
+  m.dedupe_circle_overlays(props,{'type':'Point','coordinates':[116.3833333,39.9]})
+  self.assertEqual(props['additionalCircles'],[{'center':[117.0,40.0],'radius_m':20000}])
  def test_publish_success(self):
   with tempfile.TemporaryDirectory() as d,patch.object(m,'authenticate',return_value='not-a-real-token'),patch.object(m,'request_json',return_value=payload(feature())),patch.object(m,'reference_tables',return_value=REFS),patch.object(m,'utcnow',return_value=NOW.isoformat()):
    self.assertEqual(m.publish(d),0);self.assertEqual(json.loads(Path(d,'JP.json').read_text())['metadata']['environment'],'production')

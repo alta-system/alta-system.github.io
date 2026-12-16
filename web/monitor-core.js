@@ -27,7 +27,50 @@ function mergeFeed(base={},extra={}){
 }
 function points(g){if(!g)return [];if(g.type==='Point')return [g.coordinates];if(g.type==='MultiPoint')return g.coordinates;return g.type==='Polygon'?g.coordinates.flat():g.coordinates.flat(2);}
 function inBox(f,box){if((f.properties?.additionalCircles||[]).some(c=>inBox({geometry:{type:'Point',coordinates:c.center},properties:{radius_m:c.radius_m}},box)))return true;const ps=[...points(f.geometry),...(f.properties?.referenceLines||[]).flat()];if(!ps.length)return false;let [s,w,n,e]=box;const radius=(f.properties.radius_m||0)/111000;return [-360,0,360].some(shift=>{const xs=ps.map(p=>p[0]+shift),ys=ps.map(p=>p[1]);const lat=(Math.min(...ys)+Math.max(...ys))/2;const lonRadius=radius/Math.max(.05,Math.cos(lat*Math.PI/180));return Math.max(...xs)+lonRadius>=w&&Math.min(...xs)-lonRadius<=e&&Math.max(...ys)+radius>=s&&Math.min(...ys)-radius<=n;});}
-function centerInBox(f,box){let ps=[...points(f.geometry),...(f.properties?.referenceLines||[]).flat()];if(!ps.length)ps=(f.properties?.additionalCircles||[]).map(c=>c.center);if(!ps.length)return false;const [south,west,north,east]=box,mid=(west+east)/2;const xs=ps.map(p=>p[0]+360*Math.round((mid-p[0])/360)),ys=ps.map(p=>p[1]);const lon=xs.reduce((a,b)=>a+b,0)/xs.length,lat=ys.reduce((a,b)=>a+b,0)/ys.length;return lat>=south&&lat<=north&&lon>=west&&lon<=east;}
+function unwrapLongitude(lon,west,east){
+ const middle=(west+east)/2;let value=lon+360*Math.round((middle-lon)/360);
+ if(value<west&&value+360<=east)value+=360;
+ if(value>east&&value-360>=west)value-=360;
+ return value;
+}
+function pointInBox(point,box){
+ if(!Array.isArray(point)||point.length<2||!point.every(Number.isFinite))return false;
+ const [south,west,north,east]=box,lon=unwrapLongitude(point[0],west,east);
+ return point[1]>=south&&point[1]<=north&&lon>=west&&lon<=east;
+}
+function polygonCentre(poly,box){
+ const ring=poly?.[0]||[];if(!ring.length)return null;
+ const [south,west,north,east]=box,unwrapped=ring.map(p=>unwrapLongitude(p[0],west,east));
+ return [unwrapped.reduce((a,b)=>a+b,0)/unwrapped.length,ring.reduce((a,p)=>a+p[1],0)/ring.length];
+}
+function shiftPoint(point,box){return [unwrapLongitude(point[0],box[1],box[3]),point[1]];}
+function clipFeatureToBox(feature,box){
+ if(!feature||!Array.isArray(box)||box.length!==4)return null;
+ const geometry=feature.geometry,props=feature.properties||{},nextProps={...props};
+ let nextGeometry=null;
+ if(geometry?.type==='Point'){
+  if(!pointInBox(geometry.coordinates,box))return null;
+  nextGeometry={type:'Point',coordinates:shiftPoint(geometry.coordinates,box)};
+ }else if(geometry?.type==='MultiPoint'){
+  const coordinates=(geometry.coordinates||[]).filter(p=>pointInBox(p,box)).map(p=>shiftPoint(p,box));
+  if(coordinates.length)nextGeometry={type:'MultiPoint',coordinates};
+ }else if(geometry?.type==='Polygon'){
+  const centre=polygonCentre(geometry.coordinates,box);
+  if(centre&&pointInBox(centre,box))nextGeometry={type:'Polygon',coordinates:geometry.coordinates.map(r=>r.map(p=>shiftPoint(p,box)))};
+ }else if(geometry?.type==='MultiPolygon'){
+  const polygons=(geometry.coordinates||[]).filter(poly=>{const c=polygonCentre(poly,box);return c&&pointInBox(c,box);})
+   .map(poly=>poly.map(r=>r.map(p=>shiftPoint(p,box))));
+  if(polygons.length)nextGeometry={type:'MultiPolygon',coordinates:polygons};
+ }
+ const circles=(props.additionalCircles||[]).filter(c=>pointInBox(c.center,box)).map(c=>({...c,center:shiftPoint(c.center,box)}));
+ if(circles.length)nextProps.additionalCircles=circles;else delete nextProps.additionalCircles;
+ const lines=(props.referenceLines||[]).map(line=>line.filter(p=>pointInBox(p,box)).map(p=>shiftPoint(p,box))).filter(line=>line.length>=2);
+ if(lines.length)nextProps.referenceLines=lines;else delete nextProps.referenceLines;
+ if(!nextGeometry&&!circles.length)return null;
+ return {...feature,geometry:nextGeometry,properties:nextProps};
+}
+function centerInBox(f,box){return clipFeatureToBox(f,box)!==null;}
+
 function coordinate(lat,lon){if(String(lat).trim()===''||String(lon).trim()==='')throw Error('緯度と経度を入力してください');const a=Number(lat),b=Number(lon);if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180)throw Error('緯度 −90〜90、経度 −180〜180で入力してください');return [a,b];}
 function coordinateText(value){
  const text=String(value).trim().toUpperCase();
@@ -74,6 +117,6 @@ function notificationScan(previous,all,visible,box,now){
  return {state:{version:1,known,notified,lastScan:now},events};
 }
 
-const api={signature,notificationScan,regions,countryRegion,feedScope,mergeFeed,points,inBox,centerInBox,coordinate,coordinateText,additions};if(typeof module!=='undefined')module.exports=api;root.AltaMonitor=api;
+const api={signature,notificationScan,regions,countryRegion,feedScope,mergeFeed,points,inBox,clipFeatureToBox,centerInBox,coordinate,coordinateText,additions};if(typeof module!=='undefined')module.exports=api;root.AltaMonitor=api;
 })(typeof window==='undefined'?globalThis:window);
 

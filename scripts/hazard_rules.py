@@ -95,6 +95,16 @@ def classify_notam(text, qcode='', classification=''):
     ):
         reasons.append('military-word-candidate')
 
+    # Preserve the legacy broad candidate watchlist without promoting these
+    # phrases to confirmed military activity. These are deliberately low-confidence.
+    broad_candidate = re.compile(
+        r'\bEXERCISE\b|\bMIL\s+ACTIVITY\b|\bUAV\s+OPERATIONS?\b|'
+        r'\bGPS JAMMING\b|\bMILITARY OPS?\b|\bMIL ACTIVITY\b',
+        re.I
+    )
+    if broad_candidate.search(body):
+        reasons.append('military-word-candidate')
+
     # FAA classification is useful provenance but can be broad or inherited.
     # Keep it as a low-confidence candidate so the UI can hide it by default.
     if str(classification).upper() in ('MIL', 'MILITARY', 'LMIL', 'LOCAL_MILITARY'):

@@ -8,7 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote
 from faa_client import authenticate, request_json, SafeFailure
-from publish_faa import candidate, reference_tables, SOURCE
+from publish_faa import candidate, reference_tables, SOURCE, duplicate_key, merge_duplicate_metadata, dedupe_circle_overlays
 from notam_text import extract
 from hazard_rules import classify_notam, altitude
 from update_airspace import ROOT, utcnow, date, write_json
@@ -50,15 +50,27 @@ def publish(state,output,status='ok',error=None):
     now=utcnow();groups=defaultdict(list)
     catalog={c['code']:c for c in json.loads((ROOT/'web/countries.json').read_text())['countries']}
     catalog['ZZ']={'code':'ZZ','name':'国未特定','region':'Other'}
+    seen_duplicates={}
+    duplicates_collapsed=0
+    retained_records=0
     for f in state['records'].values():
-        if not expired(f,date(now)):
-            code=f['properties']['country']
-            if code not in catalog:
-                f=dict(f,properties=dict(f['properties'],country='ZZ',countryBasis='参照国コードを分類できません'))
-                code='ZZ'
-            groups[code].append(f)
+        if expired(f,date(now)):continue
+        props=f['properties']
+        dedupe_circle_overlays(props,f.get('geometry'))
+        signature=duplicate_key(f)
+        if signature and signature in seen_duplicates:
+            merge_duplicate_metadata(seen_duplicates[signature],f)
+            duplicates_collapsed+=1
+            continue
+        if signature:seen_duplicates[signature]=f
+        code=props['country']
+        if code not in catalog:
+            f=dict(f,properties=dict(props,country='ZZ',countryBasis='参照国コードを分類できません'))
+            code='ZZ'
+        groups[code].append(f)
+        retained_records+=1
     generation=hashlib.sha256((now+str(len(state['records']))).encode()).hexdigest()[:20]
-    stats=dict(received=state.get('lastReceived',0),riskCandidates=len(state['records']),retained=sum(map(len,groups.values())),excludedInactive=0,plotted=0,unplotted=0,referencePoints=0,approximateCircles=0,textShapes=0)
+    stats=dict(received=state.get('lastReceived',0),riskCandidates=len(state['records']),retained=sum(map(len,groups.values())),duplicatesCollapsed=duplicates_collapsed,excludedInactive=0,plotted=0,unplotted=0,referencePoints=0,approximateCircles=0,textShapes=0)
     entries=[]
     for code,records in sorted(groups.items()):
         plotted=[f for f in records if f['geometry']];unplotted=[dict(f['properties'],featureId=f['id']) for f in records if not f['geometry']]
@@ -79,12 +91,29 @@ def sync(state_path,output):
     state=json.loads(state_path.read_text()) if state_path.exists() else dict(version=1,records={},baselineAttempts={},baselineSuccess={})
     now=date(utcnow())
     # Parser updates can improve saved geometry without any additional FAA call.
-    reparsed=state.get('parserVersion')!='inclusive-notam-v12'
+    reparsed=state.get('parserVersion')!='inclusive-notam-v13'
     state['records']={k:f for k,f in state['records'].items() if classify_notam(f['properties'].get('text',''),f['properties'].get('qcode',''),f['properties'].get('feedClassification') or f['properties'].get('classification',''))}
-    state['parserVersion']='inclusive-notam-v12'
+    state['parserVersion']='inclusive-notam-v13'
     for f in state['records'].values():
         props=f['properties']
-        props.update(layer='NOTAM',criticalReasons=classify_notam(props.get('text',''),props.get('qcode',''),props.get('feedClassification') or props.get('classification','')),altitude=altitude(props.get('text',''),props.get('lower'),props.get('upper'),props.get('qline','')))
+        reasons=classify_notam(props.get('originalText') or props.get('text',''),props.get('qcode',''),props.get('feedClassification') or props.get('classification',''))
+        props.update(layer='NOTAM',criticalReasons=reasons,altitude=altitude(props.get('originalText') or props.get('text',''),props.get('lower'),props.get('upper'),props.get('qline','')))
+        evidence={'missile/rocket','live-fire/weapons','military-exercise','ICAO-WM'}
+        weak={'military-word-candidate','military-feed-candidate'}
+        props['militaryAssessment']='confirmed' if evidence.intersection(reasons) else 'candidate' if weak.intersection(reasons) else 'not-indicated'
+        if not props.get('notamNumber'):
+            name=str(props.get('name') or '')
+            m=re.match(r'^([A-Z]?\\d{3,5}/\\d{2})\\s*/',name.upper())
+            props['notamNumber']=m.group(1) if m else str(props.get('id') or f.get('id') or '')
+        codes=set(props.get('sourceLocationCodes') or [])
+        for value in (props.get('icaoLocation'),props.get('location')):
+            value=str(value or '').strip().upper()
+            if re.fullmatch(r'[A-Z]{4}',value):codes.add(value)
+        for body in (props.get('originalText') or '',props.get('text') or ''):
+            for match in re.finditer(r'(?im)^\\s*A\\)\\s*([A-Z0-9 ]+?)(?=\\s+[BCDEFG]\\)|$)',body):
+                codes.update(re.findall(r'\\b[A-Z]{4}\\b',match.group(1)))
+        if codes:props['sourceLocationCodes']=sorted(codes)
+        dedupe_circle_overlays(props,f.get('geometry'))
         if props.get('accuracy') not in ('reference-point','qline-envelope','text-circle','text-boundary','text-arc-boundary','text-trace',None):continue
         shape,warning=extract(props.get('originalText') or props.get('text',''))
         if not shape and props.get('accuracy') in ('text-circle','text-boundary','text-arc-boundary','text-trace'):

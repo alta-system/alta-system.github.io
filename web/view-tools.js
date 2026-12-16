@@ -25,8 +25,8 @@ function category(p){
   reasons.has('military-exercise')||reasons.has('missile/rocket')||reasons.has('live-fire/weapons')||reasons.has('ICAO-WM');
  const drone=/\b(?:UAS|UAV|DRONE|RPAS)\b|無人機/.test(t);
  if(drone&&militaryConfirmed)return 'drone';
- if(reasons.has('military-word-candidate')||reasons.has('military-feed-candidate')||p.militaryAssessment==='candidate'||/\b(?:MILITARY|NAVAL|NAVY|ARMY|AIR FORCE|ARMED FORCES|DEFEN[CS]E FORCES?)\b|軍事|自衛隊|軍用/.test(t))return 'candidate';
  if(reasons.has('restricted-area-candidate')||/\b(?:DANGER AREA|RESTRICTED AREA|PROHIBITED AREA|TEMPORARY RESERVED AIRSPACE|TEMPORARY SEGREGATED AREA|FLIGHT PROHIBITION)\b/.test(t)||/制限区域|危険区域|飛行禁止区域/.test(t))return 'general';
+ if(reasons.has('military-word-candidate')||reasons.has('military-feed-candidate')||p.militaryAssessment==='candidate'||/\b(?:MILITARY|NAVAL|NAVY|ARMY|AIR FORCE|ARMED FORCES|DEFEN[CS]E FORCES?)\b|軍事|自衛隊|軍用/.test(t))return 'candidate';
  if(drone)return 'general';
  return 'other';
 }
